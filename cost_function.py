@@ -1,21 +1,22 @@
 """Cost function for FairShare Planner.
 
-g(n) = skill mismatch + lateness + quadratic overload penalty, over the
-tasks assigned so far in a partial assignment.
+g(n) = missing-skill penalty + lateness + quadratic overload penalty, over
+the tasks assigned so far in a partial assignment.
 
-h(n) = sum, over unassigned tasks, of the minimum possible skill mismatch
+h(n) = sum, over unassigned tasks, of the minimum possible missing-skill
 cost for that task across all members.
 
 Admissibility of h(n): every unassigned task must eventually be assigned to
-some member, so it will contribute at least its minimum mismatch cost to g.
-The lateness and overload terms of g are always non-negative, so ignoring
-them in h can only underestimate. Therefore h(n) never overestimates the
-true remaining cost and A* with this heuristic returns an optimal plan.
+some member, so it will contribute at least its minimum missing-skill cost
+to g. The lateness and overload terms of g are always non-negative, so
+ignoring them in h can only underestimate. Therefore h(n) never
+overestimates the true remaining cost and A* with this heuristic returns an
+optimal plan.
 
 Assumptions behind admissibility:
   * all weights below are non-negative;
-  * mismatch cost is non-negative (a member at or above the required level
-    costs 0, never negative);
+  * the missing-skill cost is non-negative (a member who has the required
+    skill costs 0, never negative);
   * lateness and overload penalties are non-negative for any assignment.
 
 Time model: each member works through their assigned tasks in assignment
@@ -27,7 +28,7 @@ from typing import Dict, List, Tuple
 
 from models import Member, Task
 
-W_MISMATCH = 10.0   # cost per missing skill level
+W_MISMATCH = 10.0   # cost when the assigned member lacks the required skill
 W_LATENESS = 5.0    # cost per project day a task finishes after its deadline
 W_OVERLOAD = 2.0    # multiplier on (overloaded hours)^2 per member
 
@@ -35,8 +36,8 @@ Assignment = Tuple[Tuple[str, str], ...]  # ((task_name, member_name), ...)
 
 
 def skill_mismatch(member: Member, task: Task) -> int:
-    """Missing skill levels; 0 when the member meets the requirement."""
-    return max(0, task.required_skill_level - member.skill_in(task.required_skill_category))
+    """1 when the member lacks the task's required skill, else 0."""
+    return 0 if member.has_skill(task.required_skill) else 1
 
 
 def schedule(assignment: Assignment,
@@ -88,7 +89,7 @@ def g_cost(assignment: Assignment,
 
 
 def h_cost(unassigned: List[Task], members: List[Member]) -> float:
-    """Admissible heuristic: minimum achievable mismatch for the rest."""
+    """Admissible heuristic: minimum achievable missing-skill cost."""
     total = 0.0
     for task in unassigned:
         best = min(skill_mismatch(m, task) for m in members)
