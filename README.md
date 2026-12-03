@@ -24,10 +24,11 @@ python -m unittest discover -v    # run the test suite
 
 - **Dashboard** - live counts of members, open tasks, total hours and
   weekly capacity; one-click scenario loading.
-- **Team management** - add/delete members with skills (levels 1-5 per
-  category) and weekly available hours.
+- **Team management** - add/delete members with skills as plain
+  tags (picked from a list or typed) and weekly available hours.
 - **Task management** - add/delete tasks with estimated hours, deadline
-  (project day), required skill (category + level), dependencies and
+  (project day; day 0 = 1/12 and dates show as day/month, e.g. 7/12),
+  required skill picked from a list or typed as a plain word, dependencies and
   status (pending / in_progress / done).
 - **Allocation results** - per-task assignment table with finish day,
   deadline, skill mismatch and days late, plus the total plan cost.
@@ -40,7 +41,7 @@ python -m unittest discover -v    # run the test suite
   bar chart, drawn on Tkinter canvases.
 - **JSON save/load** - projects round-trip through plain JSON files;
   three ready-made scenarios ship in `sample_data/`.
-- **Input validation** - numeric checks, skill bounds (1-5), duplicate
+- **Input validation** - numeric checks, duplicate
   names, unknown dependencies, self-dependencies and dependency cycles
   are all rejected with clear messages.
 - **A* vs Greedy comparison** - both algorithms run on the same input;
@@ -53,15 +54,15 @@ python -m unittest discover -v    # run the test suite
 one member. **Goal**: every open task assigned - dependencies are respected
 by construction because only ready tasks can be assigned.
 
-**Cost** `g(n) = skill mismatch + lateness + quadratic overload penalty`:
+**Cost** `g(n) = missing-skill penalty + lateness + quadratic overload penalty`:
 
 ```
-g(n) = 10 * sum(missing skill levels over assigned tasks)
+g(n) = 10 * (assigned tasks whose member lacks the required skill)
      +  5 * sum(days each assigned task finishes after its deadline)
      +  2 * sum((member's assigned hours - weekly capacity)^2, if positive)
 ```
 
-**Heuristic** `h(n)`: for every unassigned task, the minimum skill mismatch
+**Heuristic** `h(n)`: for every unassigned task, the minimum missing-skill
 it could still achieve across all members, times the mismatch weight.
 `f(n) = g(n) + h(n)`.
 
@@ -89,7 +90,7 @@ no state is expanded twice at a higher cost.
    overloads a member (cost 50) - a live demonstration of why optimality
    matters.
 2. **scenario2_dependency_chain.json** - the chain
-   *Design Survey -> Collect Data -> Write Report*, showing dependency
+   *Design the Solution -> Build the Prototype -> Write the Report*, showing dependency
    handling.
 3. **scenario3_replan_day5.json** - day-5 re-planning: two tasks are done
    (frozen) and one member has lost 6 weekly hours; the remaining work is
@@ -117,9 +118,9 @@ Load any of them from the Dashboard buttons or via *File > Load project*.
 
 ```json
 {
-  "members": [{"name": "Mariam", "skills": {"research": 5}, "weekly_hours": 14}],
-  "tasks": [{"name": "Collect Data", "estimated_hours": 8, "deadline_day": 7,
-             "required_skill_category": "research", "required_skill_level": 4,
+  "members": [{"name": "Mariam", "skills": ["research"], "weekly_hours": 14}],
+  "tasks": [{"name": "Research Related Work", "estimated_hours": 8, "deadline_day": 7,
+             "required_skill": "research",
              "dependencies": [], "status": "pending"}]
 }
 ```
