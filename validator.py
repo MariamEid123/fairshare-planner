@@ -2,7 +2,7 @@
 
 from typing import List
 
-from models import Member, Task, SKILL_MIN, SKILL_MAX, TASK_STATUSES
+from models import Member, Task, TASK_STATUSES
 
 
 class ValidationError(ValueError):
@@ -18,13 +18,9 @@ def validate_member(member: Member, existing_names: List[str] = None) -> None:
         raise ValidationError(f"{member.name}: weekly hours must be positive.")
     if member.weekly_hours > 168:
         raise ValidationError(f"{member.name}: weekly hours cannot exceed 168.")
-    for category, level in member.skills.items():
-        if not category.strip():
-            raise ValidationError(f"{member.name}: skill category cannot be empty.")
-        if not (SKILL_MIN <= int(level) <= SKILL_MAX):
-            raise ValidationError(
-                f"{member.name}: skill '{category}' must be between "
-                f"{SKILL_MIN} and {SKILL_MAX}.")
+    for skill in member.skills:
+        if not str(skill).strip():
+            raise ValidationError(f"{member.name}: skill names cannot be empty.")
 
 
 def validate_task(task: Task, existing_names: List[str] = None) -> None:
@@ -36,12 +32,8 @@ def validate_task(task: Task, existing_names: List[str] = None) -> None:
         raise ValidationError(f"{task.name}: estimated hours must be positive.")
     if task.deadline_day < 0:
         raise ValidationError(f"{task.name}: deadline cannot be negative.")
-    if not (SKILL_MIN <= int(task.required_skill_level) <= SKILL_MAX):
-        raise ValidationError(
-            f"{task.name}: required skill level must be between "
-            f"{SKILL_MIN} and {SKILL_MAX}.")
-    if not task.required_skill_category.strip():
-        raise ValidationError(f"{task.name}: required skill category cannot be empty.")
+    if not task.required_skill.strip():
+        raise ValidationError(f"{task.name}: required skill cannot be empty.")
     if task.status not in TASK_STATUSES:
         raise ValidationError(
             f"{task.name}: status must be one of {', '.join(TASK_STATUSES)}.")
