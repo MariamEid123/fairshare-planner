@@ -26,40 +26,44 @@ def load_project(path: str) -> Tuple[List[Member], List[Task]]:
 
 
 def scenario_1() -> Tuple[List[Member], List[Task]]:
-    """Scenario 1: 3 members, 6 tasks, 36 hours of work, 14 h capacity each."""
+    """Scenario 1: 3 members, 6 tasks, 36 hours of work, 14 h capacity each.
+
+    Tasks are the typical pieces of a student AI course project.
+    """
     members = [
-        Member("Mariam", {"research": 5, "writing": 4, "coding": 5}, 14),
-        Member("Sama", {"research": 5, "writing": 2, "coding": 2}, 14),
-        Member("Shahd", {"research": 2, "writing": 4, "coding": 3}, 14),
+        Member("Mariam", ["research", "coding"], 14),
+        Member("Sama", ["research", "writing"], 14),
+        Member("Shahd", ["writing", "coding"], 14),
     ]
     tasks = [
-        Task("Collect Data", 8, 7, "research", 4),
-        Task("Analyse Data", 5, 11, "research", 4,
-             dependencies=["Collect Data"]),
-        Task("Write Report", 4, 15, "writing", 5,
-             dependencies=["Analyse Data"]),
-        Task("Build Prototype", 6, 6, "coding", 4),
-        Task("Test Prototype", 5, 9, "coding", 4,
-             dependencies=["Build Prototype"]),
-        Task("Prepare Slides", 8, 18, "writing", 3,
-             dependencies=["Write Report"]),
+        Task("Research Related Work", 8, 7, "research"),
+        Task("Analyse the Results", 5, 11, "research",
+             dependencies=["Research Related Work"]),
+        Task("Write the Report", 4, 15, "writing",
+             dependencies=["Analyse the Results"]),
+        Task("Implement the Algorithm", 6, 6, "coding"),
+        Task("Test the Program", 5, 9, "coding",
+             dependencies=["Implement the Algorithm"]),
+        Task("Prepare the Demo Slides", 8, 18, "writing",
+             dependencies=["Write the Report"]),
     ]
     return members, tasks
 
 
 def scenario_2() -> Tuple[List[Member], List[Task]]:
-    """Scenario 2: dependency chain Design Survey -> Collect Data -> Write Report."""
+    """Scenario 2: dependency chain
+    Design the Solution -> Build the Prototype -> Write the Report."""
     members = [
-        Member("Mariam", {"design": 4, "research": 3, "writing": 3}, 12),
-        Member("Sama", {"design": 2, "research": 5, "writing": 4}, 12),
-        Member("Shahd", {"design": 3, "research": 2, "writing": 5}, 12),
+        Member("Mariam", ["design", "writing"], 12),
+        Member("Sama", ["research", "writing"], 12),
+        Member("Shahd", ["design", "research"], 12),
     ]
     tasks = [
-        Task("Design Survey", 5, 4, "design", 3),
-        Task("Collect Data", 9, 9, "research", 4,
-             dependencies=["Design Survey"]),
-        Task("Write Report", 7, 14, "writing", 4,
-             dependencies=["Collect Data"]),
+        Task("Design the Solution", 5, 4, "design"),
+        Task("Build the Prototype", 9, 9, "research",
+             dependencies=["Design the Solution"]),
+        Task("Write the Report", 7, 14, "writing",
+             dependencies=["Build the Prototype"]),
     ]
     return members, tasks
 
@@ -73,8 +77,8 @@ def scenario_3() -> Tuple[List[Member], List[Task], float, str, float]:
     """
     members, tasks = scenario_1()
     by_name = {t.name: t for t in tasks}
-    by_name["Collect Data"].status = "done"
-    by_name["Build Prototype"].status = "done"
+    by_name["Research Related Work"].status = "done"
+    by_name["Implement the Algorithm"].status = "done"
     return members, tasks, 5.0, "Sama", 6.0
 
 
