@@ -2,92 +2,83 @@
   "members": [
     {
       "name": "Mariam",
-      "skills": {
-        "research": 5,
-        "writing": 4,
-        "coding": 5
-      },
-      "weekly_hours": 14
+      "skills": [
+        "research",
+        "coding"
+      ],
+      "weekly_hours": 14.0
     },
     {
       "name": "Sama",
-      "skills": {
-        "research": 5,
-        "writing": 2,
-        "coding": 2
-      },
-      "weekly_hours": 14
+      "skills": [
+        "research",
+        "writing"
+      ],
+      "weekly_hours": 14.0
     },
     {
       "name": "Shahd",
-      "skills": {
-        "research": 2,
-        "writing": 4,
-        "coding": 3
-      },
-      "weekly_hours": 14
+      "skills": [
+        "writing",
+        "coding"
+      ],
+      "weekly_hours": 14.0
     }
   ],
   "tasks": [
     {
-      "name": "Collect Data",
+      "name": "Research Related Work",
       "estimated_hours": 8,
       "deadline_day": 7,
-      "required_skill_category": "research",
-      "required_skill_level": 4,
+      "required_skill": "research",
       "dependencies": [],
       "status": "done"
     },
     {
-      "name": "Analyse Data",
+      "name": "Analyse the Results",
       "estimated_hours": 5,
       "deadline_day": 11,
-      "required_skill_category": "research",
-      "required_skill_level": 4,
+      "required_skill": "research",
       "dependencies": [
-        "Collect Data"
+        "Research Related Work"
       ],
       "status": "pending"
     },
     {
-      "name": "Write Report",
+      "name": "Write the Report",
       "estimated_hours": 4,
       "deadline_day": 15,
-      "required_skill_category": "writing",
-      "required_skill_level": 5,
+      "required_skill": "writing",
       "dependencies": [
-        "Analyse Data"
+        "Analyse the Results"
       ],
       "status": "pending"
     },
     {
-      "name": "Build Prototype",
+      "name": "Implement the Algorithm",
       "estimated_hours": 6,
       "deadline_day": 6,
-      "required_skill_category": "coding",
-      "required_skill_level": 4,
+      "required_skill": "coding",
       "dependencies": [],
       "status": "done"
     },
     {
-      "name": "Test Prototype",
+      "name": "Test the Program",
       "estimated_hours": 5,
       "deadline_day": 9,
-      "required_skill_category": "coding",
-      "required_skill_level": 4,
+      "required_skill": "coding",
       "dependencies": [
-        "Build Prototype"
+        "Implement the Algorithm"
       ],
       "status": "pending"
     },
     {
-      "name": "Prepare Slides",
+      "name": "Prepare the Demo Slides",
       "estimated_hours": 8,
       "deadline_day": 18,
-      "required_skill_category": "writing",
-      "required_skill_level": 3,
+      "required_skill": "writing",
       "dependencies": [
-        "Write Report"
+        "Write the Report"
       ],
       "status": "pending"
     }
