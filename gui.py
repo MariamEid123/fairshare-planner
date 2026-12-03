@@ -1,11 +1,12 @@
-"""Tkinter desktop UI for FairShare Planner.
+"""Tkinter desktop UI for FairShare Planner - "Academic Paper" design.
 
-Tabs: Dashboard, Team, Tasks, Results (allocation, charts, comparison,
-re-planning). All project data can be saved to / loaded from JSON.
+Tabs: Dashboard, Team, Tasks, Allocation & Charts (allocation, charts,
+comparison, re-planning). All project data can be saved to / loaded from JSON.
+Only the standard library is used; every widget below is plain tkinter/ttk.
 """
 
 import tkinter as tk
-from tkinter import ttk, messagebox, filedialog
+from tkinter import ttk, messagebox, filedialog, font as tkfont
 
 from data_manager import (load_project, save_project, scenario_1,
                           scenario_2, scenario_3)
@@ -13,12 +14,34 @@ from models import Member, Task, TASK_STATUSES, SKILL_MIN, SKILL_MAX
 from scheduler import allocate, compare, fairness, replan
 from validator import ValidationError, validate_member, validate_project, validate_task
 
-BG = "#1e1e2e"
-PANEL = "#2a2a3d"
-FG = "#e8e8f0"
-ACCENT = "#7aa2f7"
-GOOD = "#9ece6a"
-WARN = "#e0af68"
+# ---------------------------------------------------------- palette & fonts
+BG = "#f7f3ec"          # warm paper
+TEAL = "#12403c"        # deep teal (header band, primary)
+GOLD = "#c9a24b"        # gold (rules, secondary actions)
+TERRA = "#bf573c"       # terracotta (danger / greedy)
+SAGE = "#6b8e23"        # sage (done / ok)
+WHITE = "#ffffff"
+INK = "#26221a"         # main text
+MUT = "#7a7058"         # muted text
+BORD = "#e7decb"        # card borders
+STRIPE = "#faf7f0"      # zebra stripe
+CHIP_BG = "#efe9db"     # scenario chips
+SUBTLE = "#b2cec8"      # subtitle on the teal band
+
+SERIF = "Georgia"       # serif titles (ships with Windows/macOS/Linux)
+SANS = "Segoe UI"       # UI text; Tk falls back gracefully elsewhere
+
+F_TITLE = (SERIF, 26, "bold")
+F_SUB = (SANS, 11)
+F_CARD_TITLE = (SANS, 13, "bold")
+F_LABEL = (SANS, 9, "bold")
+F_TEXT = (SANS, 11)
+F_VALUE = (SERIF, 22, "bold")
+F_PILL = (SANS, 11, "bold")
+F_SMALL = (SANS, 9)
+F_NOTE = (SANS, 10)
+
+BAR_COLORS = [TEAL, GOLD, TERRA, SAGE]
 
 
 def _parse_skills(text: str) -> dict:
@@ -45,11 +68,114 @@ def _parse_dependencies(text: str) -> list:
     return [p.strip() for p in text.split(",") if p.strip()]
 
 
+def _shade(hex_color: str, factor: float) -> str:
+    """Lighten (factor>0) or darken (factor<0) a #rrggbb color."""
+    r = int(hex_color[1:3], 16)
+    g = int(hex_color[3:5], 16)
+    b = int(hex_color[5:7], 16)
+    if factor >= 0:
+        r += (255 - r) * factor
+        g += (255 - g) * factor
+        b += (255 - b) * factor
+    else:
+        r *= 1 + factor
+        g *= 1 + factor
+        b *= 1 + factor
+    return f"#{int(r):02x}{int(g):02x}{int(b):02x}"
+
+
+def _rrect(canvas, x1, y1, x2, y2, r, **kw):
+    """Rounded rectangle on a canvas (smooth polygon)."""
+    r = min(r, (x2 - x1) / 2, (y2 - y1) / 2)
+    pts = [x1 + r, y1, x2 - r, y1, x2, y1, x2, y1 + r,
+           x2, y2 - r, x2, y2, x2 - r, y2, x1 + r, y2,
+           x1, y2, x1, y2 - r, x1, y1 + r, x1, y1]
+    return canvas.create_polygon(pts, smooth=True, **kw)
+
+
+class Pill(tk.Canvas):
+    """A rounded pill button drawn on a canvas (the only way in Tkinter).
+
+    kind="solid":   filled with `color`, text `fg`.
+    kind="outline": white fill, `color` border and text.
+    kind="chip":    soft beige fill, muted text (scenario chips).
+    """
+
+    def __init__(self, parent, text, command, kind="solid", color=TEAL,
+                 fg=WHITE, height=42, padx=24, font=F_PILL):
+        self._font = tkfont.Font(font=font)
+        w = self._font.measure(text) + padx * 2
+        super().__init__(parent, width=w, height=height, bg=parent["bg"],
+                         highlightthickness=0, bd=0, cursor="hand2")
+        self._text, self._command = text, command
+        self._kind, self._color, self._fg = kind, color, fg
+        self._h = height
+        self.bind("<Enter>", lambda e: self._draw(hover=True))
+        self.bind("<Leave>", lambda e: self._draw(hover=False))
+        self.bind("<Button-1>", lambda e: self._command())
+        self._draw(hover=False)
+
+    def _draw(self, hover):
+        self.delete("all")
+        w, h = int(self["width"]), self._h
+        if self._kind == "solid":
+            fill = _shade(self._color, 0.12) if hover else self._color
+            _rrect(self, 1, 1, w - 1, h - 1, h / 2, fill=fill, outline="")
+            fg = self._fg
+        elif self._kind == "outline":
+            fill = _shade(self._color, 0.92) if hover else WHITE
+            _rrect(self, 1, 1, w - 2, h - 2, h / 2, fill=fill,
+                   outline=self._color, width=2)
+            fg = self._color
+        else:  # chip
+            fill = _shade(CHIP_BG, -0.06) if hover else CHIP_BG
+            _rrect(self, 1, 1, w - 2, h - 2, h / 2, fill=fill,
+                   outline=BORD, width=1)
+            fg = "#6d6146"
+        self.create_text(w / 2, h / 2, text=self._text, fill=fg, font=self._font)
+
+
+class Card(tk.Frame):
+    """White card: thin border, colored top bar, bold title."""
+
+    def __init__(self, parent, title=None, bar=TEAL, **kw):
+        super().__init__(parent, bg=WHITE, highlightbackground=BORD,
+                         highlightthickness=1, bd=0, **kw)
+        tk.Frame(self, bg=bar, height=5).pack(fill="x")
+        self.body = tk.Frame(self, bg=WHITE)
+        self.body.pack(fill="both", expand=True, padx=18, pady=(12, 14))
+        if title:
+            tk.Label(self.body, text=title, bg=WHITE, fg=INK,
+                     font=F_CARD_TITLE).pack(anchor="w")
+
+
+class NoteStrip(tk.Frame):
+    """White strip with a colored left edge, a heading and body text."""
+
+    def __init__(self, parent, heading, text, edge=GOLD, head_color="#786028"):
+        super().__init__(parent, bg=WHITE, highlightbackground=BORD,
+                         highlightthickness=1, bd=0)
+        tk.Frame(self, bg=edge, width=5).pack(side="left", fill="y")
+        inner = tk.Frame(self, bg=WHITE)
+        inner.pack(side="left", fill="both", expand=True, padx=14, pady=10)
+        tk.Label(inner, text=heading, bg=WHITE, fg=head_color,
+                 font=(SANS, 10, "bold")).pack(anchor="w")
+        tk.Label(inner, text=text, bg=WHITE, fg=MUT, font=F_NOTE,
+                 justify="left", wraplength=700).pack(anchor="w", pady=(2, 0))
+
+
+def _entry(parent, width):
+    return tk.Entry(parent, width=width, bg=WHITE, fg=INK, relief="flat",
+                    highlightbackground=BORD, highlightcolor=TEAL,
+                    highlightthickness=1, insertbackground=INK, font=F_TEXT)
+
+
 class FairShareApp(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("FairShare Planner - A* Fair Task Allocator")
-        self.geometry("1020x680")
+        self.geometry("1160x800")
+        self.minsize(1040, 720)
         self.configure(bg=BG)
 
         self.members = []
@@ -59,21 +185,26 @@ class FairShareApp(tk.Tk):
 
         self._style()
         self._build_menu()
-        self._build_tabs()
+        self._build_header()
+        self._build_tab_bar()
+        self._build_pages()
         self.load_scenario(1)
 
     # ------------------------------------------------------------- chrome
     def _style(self):
         style = ttk.Style(self)
         style.theme_use("clam")
-        style.configure("TNotebook", background=BG)
-        style.configure("TNotebook.Tab", padding=(14, 6))
-        style.configure("TFrame", background=BG)
-        style.configure("TLabel", background=BG, foreground=FG)
-        style.configure("TButton", padding=6)
-        style.configure("Treeview", background=PANEL, fieldbackground=PANEL,
-                        foreground=FG, rowheight=22)
-        style.map("Treeview", background=[("selected", ACCENT)])
+        style.configure("Paper.Treeview", background=WHITE,
+                        fieldbackground=WHITE, foreground=INK,
+                        rowheight=30, bordercolor=BORD, font=F_TEXT)
+        style.configure("Paper.Treeview.Heading", background="#fbf9f4",
+                        foreground=MUT, font=(SANS, 9, "bold"),
+                        relief="flat", padding=(6, 6))
+        style.map("Paper.Treeview.Heading", background=[("active", "#f3eee2")])
+        style.map("Paper.Treeview", background=[("selected", _shade(TEAL, 0.85))],
+                  foreground=[("selected", INK)])
+        style.configure("TCombobox", fieldbackground=WHITE, background=WHITE,
+                        foreground=INK)
 
     def _build_menu(self):
         menu = tk.Menu(self)
@@ -85,60 +216,125 @@ class FairShareApp(tk.Tk):
         menu.add_cascade(label="File", menu=file_menu)
         self.config(menu=menu)
 
-    def _build_tabs(self):
-        self.tabs = ttk.Notebook(self)
-        self.tabs.pack(fill="both", expand=True, padx=8, pady=8)
-        self._build_dashboard()
-        self._build_team_tab()
-        self._build_tasks_tab()
-        self._build_results_tab()
+    def _build_header(self):
+        band = tk.Frame(self, bg=TEAL)
+        band.pack(fill="x")
+        inner = tk.Frame(band, bg=TEAL)
+        inner.pack(fill="x", padx=40, pady=(18, 16))
+        left = tk.Frame(inner, bg=TEAL)
+        left.pack(side="left")
+        tk.Label(left, text="FairShare Planner", bg=TEAL, fg=BG,
+                 font=F_TITLE).pack(anchor="w")
+        tk.Label(left, text="A*-based fair task allocation for student team projects",
+                 bg=TEAL, fg=SUBTLE, font=F_SUB).pack(anchor="w", pady=(2, 0))
+        tk.Label(inner, text="AIE111 · Phase 2", bg=TEAL, fg=GOLD,
+                 font=(SANS, 11, "bold")).pack(side="right", anchor="ne", pady=8)
+        tk.Frame(self, bg=GOLD, height=4).pack(fill="x")
+
+    def _build_tab_bar(self):
+        bar = tk.Frame(self, bg=WHITE)
+        bar.pack(fill="x")
+        inner = tk.Frame(bar, bg=WHITE)
+        inner.pack(anchor="w", padx=40)
+        self._tab_labels = []
+        self._tab_rules = []
+        self._tab_names = ["Dashboard", "Team", "Tasks", "Allocation & Charts"]
+        for i, name in enumerate(self._tab_names):
+            cell = tk.Frame(inner, bg=WHITE)
+            cell.pack(side="left", padx=(0, 8), pady=(6, 0))
+            lbl = tk.Label(cell, text=name, bg=WHITE, fg=MUT, font=F_TEXT,
+                           cursor="hand2", padx=12)
+            lbl.pack()
+            rule = tk.Frame(cell, bg=WHITE, height=3)
+            rule.pack(fill="x", pady=(4, 0))
+            idx = i
+            lbl.bind("<Button-1>", lambda e, n=idx: self.select_tab(n))
+            self._tab_labels.append(lbl)
+            self._tab_rules.append(rule)
+        tk.Frame(self, bg=BORD, height=1).pack(fill="x")
+
+        self.pages = tk.Frame(self, bg=BG)
+        self.pages.pack(fill="both", expand=True)
+
+    def select_tab(self, index):
+        for i, (lbl, rule) in enumerate(zip(self._tab_labels, self._tab_rules)):
+            active = i == index
+            lbl.config(fg=TEAL if active else MUT,
+                       font=(SANS, 11, "bold") if active else F_TEXT)
+            rule.config(bg=GOLD if active else WHITE)
+        self._page_frames[index].lift()
+
+    def _build_pages(self):
+        self._page_frames = []
+        for i in range(4):
+            f = tk.Frame(self.pages, bg=BG)
+            f.place(relwidth=1, relheight=1)
+            self._page_frames.append(f)
+        self._build_dashboard(self._page_frames[0])
+        self._build_team_tab(self._page_frames[1])
+        self._build_tasks_tab(self._page_frames[2])
+        self._build_results_tab(self._page_frames[3])
+        self.select_tab(0)
 
     # --------------------------------------------------------- dashboard
-    def _build_dashboard(self):
-        tab = ttk.Frame(self.tabs)
-        self.tabs.add(tab, text="Dashboard")
+    def _build_dashboard(self, tab):
+        content = tk.Frame(tab, bg=BG)
+        content.pack(fill="both", expand=True, padx=40, pady=22)
 
-        title = tk.Label(tab, text="FairShare Planner", bg=BG, fg=FG,
-                         font=("Segoe UI", 22, "bold"))
-        title.pack(pady=(18, 2))
-        tk.Label(tab, text="A*-based fair task allocation for student team projects",
-                 bg=BG, fg=ACCENT, font=("Segoe UI", 11)).pack()
+        cards = tk.Frame(content, bg=BG)
+        cards.pack(fill="x")
+        cards.columnconfigure((0, 1, 2, 3), weight=1, uniform="c")
+        self.card_members = self._stat_card(cards, 0, "TEAM MEMBERS", "●", TEAL)
+        self.card_tasks = self._stat_card(cards, 1, "OPEN TASKS", "◆", GOLD)
+        self.card_hours = self._stat_card(cards, 2, "TOTAL WORKLOAD", "▲", TERRA, "0 h")
+        self.card_capacity = self._stat_card(cards, 3, "WEEKLY CAPACITY", "■", SAGE, "0 h")
 
-        cards = ttk.Frame(tab)
-        cards.pack(pady=18)
-        self.card_members = self._card(cards, 0, "Members")
-        self.card_tasks = self._card(cards, 1, "Open tasks")
-        self.card_hours = self._card(cards, 2, "Total hours")
-        self.card_capacity = self._card(cards, 3, "Weekly capacity")
+        actions = tk.Frame(content, bg=BG)
+        actions.pack(anchor="w", pady=(20, 0))
+        Pill(actions, "Run A* Allocation",
+             lambda: self.run_allocation("astar"), kind="solid",
+             color=TEAL, fg=BG).pack(side="left", padx=(0, 12))
+        Pill(actions, "Compare A* vs Greedy", self.run_compare,
+             kind="outline", color=GOLD, height=42).pack(side="left")
 
-        row = ttk.Frame(tab)
-        row.pack(pady=8)
-        ttk.Button(row, text="Load Scenario 1 (3x6)",
-                   command=lambda: self.load_scenario(1)).pack(side="left", padx=4)
-        ttk.Button(row, text="Load Scenario 2 (chain)",
-                   command=lambda: self.load_scenario(2)).pack(side="left", padx=4)
-        ttk.Button(row, text="Load Scenario 3 (re-plan)",
-                   command=lambda: self.load_scenario(3)).pack(side="left", padx=4)
+        self.dash_status = tk.Label(content, text="", bg=BG, fg=SAGE,
+                                    font=F_NOTE)
+        self.dash_status.pack(anchor="w", pady=(10, 0))
 
-        row2 = ttk.Frame(tab)
-        row2.pack(pady=8)
-        ttk.Button(row2, text="Run A* allocation",
-                   command=lambda: self.run_allocation("astar")).pack(side="left", padx=4)
-        ttk.Button(row2, text="Compare A* vs Greedy",
-                   command=self.run_compare).pack(side="left", padx=4)
+        tk.Label(content, text="LOAD A SAMPLE PROJECT", bg=BG, fg=MUT,
+                 font=F_LABEL).pack(anchor="w", pady=(18, 8))
+        chips = tk.Frame(content, bg=BG)
+        chips.pack(anchor="w")
+        Pill(chips, "Scenario 1  ·  Team of 3", lambda: self.load_scenario(1),
+             kind="chip", height=34, font=F_TEXT).pack(side="left", padx=(0, 10))
+        Pill(chips, "Scenario 2  ·  Dependency chain", lambda: self.load_scenario(2),
+             kind="chip", height=34, font=F_TEXT).pack(side="left", padx=(0, 10))
+        Pill(chips, "Scenario 3  ·  Day-5 re-plan", lambda: self.load_scenario(3),
+             kind="chip", height=34, font=F_TEXT).pack(side="left")
 
-        self.dash_status = tk.Label(tab, text="", bg=BG, fg=GOOD,
-                                    font=("Segoe UI", 10))
-        self.dash_status.pack(pady=6)
+        chart_card = Card(content, "Workload per member", bar=TEAL)
+        chart_card.pack(fill="both", expand=True, pady=(22, 0))
+        self.dash_workload_canvas = tk.Canvas(chart_card.body, bg=WHITE,
+                                              height=200, highlightthickness=0)
+        self.dash_workload_canvas.pack(fill="both", expand=True, pady=(8, 0))
 
-    def _card(self, parent, column, label):
-        frame = tk.Frame(parent, bg=PANEL, padx=22, pady=14)
-        frame.grid(row=0, column=column, padx=8)
-        value = tk.Label(frame, text="0", bg=PANEL, fg=FG,
-                         font=("Segoe UI", 20, "bold"))
-        value.pack()
-        tk.Label(frame, text=label, bg=PANEL, fg=ACCENT,
-                 font=("Segoe UI", 10)).pack()
+    def _stat_card(self, parent, column, label, glyph, color, initial="0"):
+        card = Card(parent, bar=color)
+        card.grid(row=0, column=column, padx=(0 if column == 0 else 9, 0),
+                  sticky="nsew")
+        top = tk.Frame(card.body, bg=WHITE)
+        top.pack(anchor="w", fill="x")
+        chip = tk.Canvas(top, width=34, height=34, bg=WHITE,
+                         highlightthickness=0)
+        chip.pack(side="left")
+        _rrect(chip, 1, 1, 33, 33, 17, fill=color, outline="")
+        chip.create_text(17, 18, text=glyph, fill=WHITE,
+                         font=(SANS, 12, "bold"))
+        tk.Label(top, text=label, bg=WHITE, fg=MUT,
+                 font=F_LABEL).pack(side="left", padx=(10, 0), pady=6)
+        value = tk.Label(card.body, text=initial, bg=WHITE, fg=INK,
+                         font=F_VALUE)
+        value.pack(anchor="w", pady=(6, 0))
         return value
 
     def refresh_dashboard(self):
@@ -148,49 +344,70 @@ class FairShareApp(tk.Tk):
         self.card_hours.config(
             text=f"{sum(t.estimated_hours for t in open_tasks):.0f} h")
         self.card_capacity.config(
-            text=f"{sum(m.weekly_hours for m in self.members):.0f} h/wk")
+            text=f"{sum(m.weekly_hours for m in self.members):.0f} h")
 
     # ------------------------------------------------------------ members
-    def _build_team_tab(self):
-        tab = ttk.Frame(self.tabs)
-        self.tabs.add(tab, text="Team")
+    def _build_team_tab(self, tab):
+        content = tk.Frame(tab, bg=BG)
+        content.pack(fill="both", expand=True, padx=40, pady=22)
+        content.columnconfigure(0, weight=3)
+        content.columnconfigure(1, weight=2)
 
+        table_card = Card(content, "Team members", bar=TEAL)
+        table_card.grid(row=0, column=0, sticky="nsew", padx=(0, 12))
         self.member_tree = ttk.Treeview(
-            tab, columns=("hours", "skills"), show="headings", height=8)
-        self.member_tree.heading("hours", text="Weekly hours")
-        self.member_tree.heading("skills", text="Skills (1-5)")
+            table_card.body, columns=("name", "hours", "skills"),
+            show="headings", height=5, style="Paper.Treeview")
+        self.member_tree.heading("name", text="NAME")
+        self.member_tree.heading("hours", text="WEEKLY HOURS")
+        self.member_tree.heading("skills", text="SKILLS (1-5)")
+        self.member_tree.column("name", width=140)
         self.member_tree.column("hours", width=110, anchor="center")
-        self.member_tree.pack(fill="x", padx=8, pady=8)
-        self._member_tree_headings()
+        self.member_tree.column("skills", width=300)
+        self.member_tree.pack(fill="both", expand=True, pady=(10, 0))
 
-        form = ttk.Frame(tab)
-        form.pack(fill="x", padx=8, pady=4)
-        ttk.Label(form, text="Name").grid(row=0, column=0, sticky="w")
-        self.m_name = ttk.Entry(form, width=20)
-        self.m_name.grid(row=0, column=1, padx=4)
-        ttk.Label(form, text="Weekly hours").grid(row=0, column=2, sticky="w")
-        self.m_hours = ttk.Entry(form, width=8)
-        self.m_hours.grid(row=0, column=3, padx=4)
-        ttk.Label(form, text="Skills e.g. research:4, writing:3").grid(row=1, column=0, sticky="w")
-        self.m_skills = ttk.Entry(form, width=40)
-        self.m_skills.grid(row=1, column=1, columnspan=3, sticky="w", padx=4)
+        form_card = Card(content, "Add a member", bar=TEAL)
+        form_card.grid(row=0, column=1, sticky="nsew")
+        form = tk.Frame(form_card.body, bg=WHITE)
+        form.pack(fill="both", expand=True)
+        tk.Label(form, text="Name", bg=WHITE, fg=MUT,
+                 font=F_LABEL).grid(row=0, column=0, sticky="w", pady=(10, 2))
+        tk.Label(form, text="Weekly hours", bg=WHITE, fg=MUT,
+                 font=F_LABEL).grid(row=0, column=1, sticky="w", pady=(10, 2))
+        self.m_name = _entry(form, 18)
+        self.m_name.grid(row=1, column=0, sticky="w", padx=(0, 8), ipady=3)
+        self.m_hours = _entry(form, 8)
+        self.m_hours.grid(row=1, column=1, sticky="w", ipady=3)
+        tk.Label(form, text="Skills (e.g. research:4, writing:3)", bg=WHITE,
+                 fg=MUT, font=F_LABEL).grid(row=2, column=0, columnspan=2,
+                                            sticky="w", pady=(10, 2))
+        self.m_skills = _entry(form, 30)
+        self.m_skills.grid(row=3, column=0, columnspan=2, sticky="we", ipady=3)
+        btns = tk.Frame(form, bg=WHITE)
+        btns.grid(row=4, column=0, columnspan=2, sticky="w", pady=(16, 4))
+        Pill(btns, "Add member", self.add_member, kind="solid",
+             color=TEAL, fg=BG, height=38).pack(side="left", padx=(0, 10))
+        Pill(btns, "Delete selected", self.delete_member, kind="outline",
+             color=GOLD, height=38).pack(side="left")
 
-        buttons = ttk.Frame(tab)
-        buttons.pack(pady=6)
-        ttk.Button(buttons, text="Add member", command=self.add_member).pack(side="left", padx=4)
-        ttk.Button(buttons, text="Delete selected", command=self.delete_member).pack(side="left", padx=4)
-
-    def _member_tree_headings(self):
-        self.member_tree.heading("#0", text="Name")
-        self.member_tree["show"] = "tree headings"
-        self.member_tree.column("#0", width=160)
+        NoteStrip(
+            content, "Tip",
+            "Skills are rated 1-5 per category. The allocator uses them for the "
+            "skill-mismatch cost: assigning a task below its required level "
+            "raises the plan cost.",
+            edge=GOLD).grid(row=1, column=0, columnspan=2, sticky="ew",
+                            pady=(14, 0))
 
     def refresh_members(self):
         self.member_tree.delete(*self.member_tree.get_children())
-        for m in self.members:
+        for i, m in enumerate(self.members):
             skills = ", ".join(f"{k}:{v}" for k, v in m.skills.items())
-            self.member_tree.insert("", "end", text=m.name,
-                                    values=(m.weekly_hours, skills))
+            tag = "even" if i % 2 == 0 else "odd"
+            self.member_tree.insert("", "end",
+                                    values=(m.name, f"{m.weekly_hours:g} h", skills),
+                                    tags=(tag,))
+        self.member_tree.tag_configure("even", background=STRIPE)
+        self.member_tree.tag_configure("odd", background=WHITE)
         self.refresh_dashboard()
 
     def add_member(self):
@@ -216,70 +433,85 @@ class FairShareApp(tk.Tk):
         selected = self.member_tree.selection()
         if not selected:
             return
-        name = self.member_tree.item(selected[0], "text")
+        name = self.member_tree.item(selected[0], "values")[0]
         self.members = [m for m in self.members if m.name != name]
         self.refresh_members()
 
     # -------------------------------------------------------------- tasks
-    def _build_tasks_tab(self):
-        tab = ttk.Frame(self.tabs)
-        self.tabs.add(tab, text="Tasks")
+    def _build_tasks_tab(self, tab):
+        content = tk.Frame(tab, bg=BG)
+        content.pack(fill="both", expand=True, padx=40, pady=22)
 
+        table_card = Card(content, "Project tasks", bar=TEAL)
+        table_card.pack(fill="both", expand=True)
         self.task_tree = ttk.Treeview(
-            tab, columns=("hours", "deadline", "skill", "deps", "status"),
-            show="tree headings", height=9)
-        self.task_tree.heading("#0", text="Task")
-        self.task_tree.heading("hours", text="Hours")
-        self.task_tree.heading("deadline", text="Deadline (day)")
-        self.task_tree.heading("skill", text="Required skill")
-        self.task_tree.heading("deps", text="Dependencies")
-        self.task_tree.heading("status", text="Status")
-        self.task_tree.column("#0", width=150)
-        for col in ("hours", "deadline"):
-            self.task_tree.column(col, width=90, anchor="center")
-        self.task_tree.pack(fill="x", padx=8, pady=8)
+            table_card.body,
+            columns=("name", "hours", "deadline", "skill", "deps", "status"),
+            show="headings", height=7, style="Paper.Treeview")
+        self.task_tree.heading("name", text="TASK")
+        self.task_tree.heading("hours", text="HOURS")
+        self.task_tree.heading("deadline", text="DEADLINE")
+        self.task_tree.heading("skill", text="REQUIRED SKILL")
+        self.task_tree.heading("deps", text="DEPENDS ON")
+        self.task_tree.heading("status", text="STATUS")
+        self.task_tree.column("name", width=180)
+        self.task_tree.column("hours", width=70, anchor="center")
+        self.task_tree.column("deadline", width=90, anchor="center")
+        self.task_tree.column("skill", width=140)
+        self.task_tree.column("deps", width=170)
+        self.task_tree.column("status", width=90, anchor="center")
+        self.task_tree.tag_configure("done", foreground="#5c7a1e")
+        self.task_tree.tag_configure("pending", foreground="#9c7c22")
+        self.task_tree.pack(fill="both", expand=True, pady=(10, 0))
 
-        form = ttk.Frame(tab)
-        form.pack(fill="x", padx=8, pady=4)
-        ttk.Label(form, text="Name").grid(row=0, column=0, sticky="w")
-        self.t_name = ttk.Entry(form, width=18)
-        self.t_name.grid(row=0, column=1, padx=4)
-        ttk.Label(form, text="Hours").grid(row=0, column=2, sticky="w")
-        self.t_hours = ttk.Entry(form, width=7)
-        self.t_hours.grid(row=0, column=3, padx=4)
-        ttk.Label(form, text="Deadline day").grid(row=0, column=4, sticky="w")
-        self.t_deadline = ttk.Entry(form, width=7)
-        self.t_deadline.grid(row=0, column=5, padx=4)
-        ttk.Label(form, text="Skill category").grid(row=1, column=0, sticky="w")
-        self.t_category = ttk.Entry(form, width=14)
-        self.t_category.grid(row=1, column=1, padx=4, sticky="w")
-        ttk.Label(form, text=f"Level {SKILL_MIN}-{SKILL_MAX}").grid(row=1, column=2, sticky="w")
-        self.t_level = ttk.Entry(form, width=7)
-        self.t_level.grid(row=1, column=3, padx=4)
-        ttk.Label(form, text="Depends on (comma)").grid(row=1, column=4, sticky="w")
-        self.t_deps = ttk.Entry(form, width=18)
-        self.t_deps.grid(row=1, column=5, padx=4)
-        ttk.Label(form, text="Status").grid(row=2, column=0, sticky="w")
-        self.t_status = ttk.Combobox(form, values=TASK_STATUSES,
-                                     state="readonly", width=12)
-        self.t_status.set("pending")
-        self.t_status.grid(row=2, column=1, padx=4, sticky="w")
+        form_card = Card(content, "Add a task", bar=TEAL)
+        form_card.pack(fill="x", pady=(14, 0))
+        form = tk.Frame(form_card.body, bg=WHITE)
+        form.pack(fill="both", expand=True)
+        fields = [("Name", 20), ("Hours", 8), ("Deadline day", 11),
+                  ("Skill category", 14), (f"Level {SKILL_MIN}-{SKILL_MAX}", 9),
+                  ("Depends on (comma)", 20), ("Status", 12)]
+        self.t_fields = {}
+        for col, (label, width) in enumerate(fields):
+            tk.Label(form, text=label, bg=WHITE, fg=MUT,
+                     font=F_LABEL).grid(row=0, column=col, sticky="w",
+                                        padx=(0, 10), pady=(10, 2))
+            if label == "Status":
+                self.t_status = ttk.Combobox(form, values=TASK_STATUSES,
+                                             state="readonly", width=width,
+                                             font=F_TEXT)
+                self.t_status.set("pending")
+                self.t_status.grid(row=1, column=col, sticky="w", padx=(0, 10))
+            else:
+                e = _entry(form, width)
+                e.grid(row=1, column=col, sticky="w", padx=(0, 10), ipady=3)
+                self.t_fields[label] = e
+        self.t_name = self.t_fields["Name"]
+        self.t_hours = self.t_fields["Hours"]
+        self.t_deadline = self.t_fields["Deadline day"]
+        self.t_category = self.t_fields["Skill category"]
+        self.t_level = self.t_fields[f"Level {SKILL_MIN}-{SKILL_MAX}"]
+        self.t_deps = self.t_fields["Depends on (comma)"]
 
-        buttons = ttk.Frame(tab)
-        buttons.pack(pady=6)
-        ttk.Button(buttons, text="Add task", command=self.add_task).pack(side="left", padx=4)
-        ttk.Button(buttons, text="Update status of selected",
-                   command=self.update_task_status).pack(side="left", padx=4)
-        ttk.Button(buttons, text="Delete selected", command=self.delete_task).pack(side="left", padx=4)
+        btns = tk.Frame(form, bg=WHITE)
+        btns.grid(row=2, column=0, columnspan=len(fields), sticky="w",
+                  pady=(14, 2))
+        Pill(btns, "Add task", self.add_task, kind="solid", color=TEAL,
+             fg=BG, height=36).pack(side="left", padx=(0, 10))
+        Pill(btns, "Update status of selected", self.update_task_status,
+             kind="outline", color=GOLD, height=36).pack(side="left", padx=(0, 10))
+        Pill(btns, "Delete selected", self.delete_task, kind="outline",
+             color=TERRA, height=36).pack(side="left")
 
     def refresh_tasks(self):
         self.task_tree.delete(*self.task_tree.get_children())
         for t in self.tasks:
             self.task_tree.insert(
-                "", "end", text=t.name,
-                values=(t.estimated_hours, t.deadline_day,
+                "", "end",
+                values=(t.name, f"{t.estimated_hours:g}", f"{t.deadline_day:g}",
                         f"{t.required_skill_category}:{t.required_skill_level}",
-                        ", ".join(t.dependencies) or "-", t.status))
+                        ", ".join(t.dependencies) or "-", t.status),
+                tags=(t.status,))
         self.refresh_dashboard()
 
     def add_task(self):
@@ -310,7 +542,7 @@ class FairShareApp(tk.Tk):
         if not selected:
             messagebox.showinfo("Select a task", "Select a task in the table first.")
             return
-        name = self.task_tree.item(selected[0], "text")
+        name = self.task_tree.item(selected[0], "values")[0]
         new_status = self.t_status.get()
         for t in self.tasks:
             if t.name == name:
@@ -321,58 +553,94 @@ class FairShareApp(tk.Tk):
         selected = self.task_tree.selection()
         if not selected:
             return
-        name = self.task_tree.item(selected[0], "text")
+        name = self.task_tree.item(selected[0], "values")[0]
         self.tasks = [t for t in self.tasks if t.name != name]
         for t in self.tasks:
             t.dependencies = [d for d in t.dependencies if d != name]
         self.refresh_tasks()
 
     # ------------------------------------------------------------ results
-    def _build_results_tab(self):
-        tab = ttk.Frame(self.tabs)
-        self.tabs.add(tab, text="Allocation & Charts")
+    def _build_results_tab(self, tab):
+        content = tk.Frame(tab, bg=BG)
+        content.pack(fill="both", expand=True, padx=40, pady=22)
 
-        controls = ttk.Frame(tab)
-        controls.pack(fill="x", padx=8, pady=6)
-        ttk.Button(controls, text="Run A*",
-                   command=lambda: self.run_allocation("astar")).pack(side="left", padx=4)
-        ttk.Button(controls, text="Run Greedy",
-                   command=lambda: self.run_allocation("greedy")).pack(side="left", padx=4)
-        ttk.Button(controls, text="Compare A* vs Greedy",
-                   command=self.run_compare).pack(side="left", padx=4)
-        ttk.Label(controls, text="  Re-plan from day:").pack(side="left")
-        self.replan_day = ttk.Entry(controls, width=6)
+        controls = tk.Frame(content, bg=BG)
+        controls.pack(fill="x")
+        Pill(controls, "Run A*", lambda: self.run_allocation("astar"),
+             kind="solid", color=TEAL, fg=BG, height=40).pack(side="left",
+                                                              padx=(0, 10))
+        Pill(controls, "Run Greedy", lambda: self.run_allocation("greedy"),
+             kind="outline", color=TEAL, height=40).pack(side="left", padx=(0, 10))
+        Pill(controls, "Compare A* vs Greedy", self.run_compare,
+             kind="outline", color=GOLD, height=40).pack(side="left", padx=(0, 16))
+        tk.Label(controls, text="Re-plan from day", bg=BG, fg=MUT,
+                 font=F_TEXT).pack(side="left")
+        self.replan_day = _entry(controls, 5)
         self.replan_day.insert(0, "5")
-        self.replan_day.pack(side="left", padx=4)
-        ttk.Button(controls, text="Re-plan (freeze done)",
-                   command=self.run_replan).pack(side="left", padx=4)
+        self.replan_day.pack(side="left", padx=(6, 10), ipady=3)
+        Pill(controls, "Re-plan (freeze done)", self.run_replan,
+             kind="outline", color=TEAL, height=40).pack(side="left")
 
+        status_card = tk.Frame(content, bg=WHITE, highlightbackground=BORD,
+                               highlightthickness=1)
+        status_card.pack(fill="x", pady=(14, 0))
+        tk.Frame(status_card, bg=TEAL, width=5).pack(side="left", fill="y")
+        self.result_status = tk.Label(
+            status_card, text="Run A* or Compare to see the allocation plan.",
+            bg=WHITE, fg=INK, font=(SANS, 10, "bold"), anchor="w",
+            justify="left", wraplength=1000)
+        self.result_status.pack(side="left", fill="x", expand=True,
+                                padx=14, pady=12)
+
+        body = tk.Frame(content, bg=BG)
+        body.pack(fill="both", expand=True, pady=(14, 0))
+        body.columnconfigure(0, weight=3)
+        body.columnconfigure(1, weight=2)
+        body.rowconfigure(1, weight=1)
+
+        table_card = Card(body, "Allocation results", bar=TEAL)
+        table_card.grid(row=0, column=0, rowspan=2, sticky="nsew",
+                        padx=(0, 12))
         self.result_tree = ttk.Treeview(
-            tab, columns=("member", "finish", "deadline", "mismatch", "late"),
-            show="tree headings", height=8)
-        self.result_tree.heading("#0", text="Task")
-        self.result_tree.heading("member", text="Member")
-        self.result_tree.heading("finish", text="Finish day")
-        self.result_tree.heading("deadline", text="Deadline")
-        self.result_tree.heading("mismatch", text="Mismatch")
-        self.result_tree.heading("late", text="Days late")
-        self.result_tree.column("#0", width=180)
+            table_card.body,
+            columns=("task", "member", "finish", "deadline", "mismatch", "late"),
+            show="headings", height=8, style="Paper.Treeview")
+        self.result_tree.heading("task", text="TASK")
+        self.result_tree.heading("member", text="MEMBER")
+        self.result_tree.heading("finish", text="FINISH")
+        self.result_tree.heading("deadline", text="DEADLINE")
+        self.result_tree.heading("mismatch", text="MISMATCH")
+        self.result_tree.heading("late", text="LATE")
+        self.result_tree.column("task", width=170)
         for col in ("member", "finish", "deadline", "mismatch", "late"):
-            self.result_tree.column(col, width=100, anchor="center")
-        self.result_tree.pack(fill="x", padx=8, pady=6)
+            self.result_tree.column(col, width=88, anchor="center")
+        self.result_tree.pack(fill="both", expand=True, pady=(10, 0))
 
-        self.result_status = tk.Label(tab, text="", bg=BG, fg=FG,
-                                      font=("Segoe UI", 10), justify="left")
-        self.result_status.pack(anchor="w", padx=10)
+        self.gap_note = NoteStrip(
+            body, "Why the gap matters",
+            "A* explores with the true cost g(n) + an admissible estimate h(n), "
+            "so its plan is provably the cheapest. Greedy chases h(n) alone and "
+            "cannot see the overload it creates.",
+            edge=GOLD)
+        self.gap_note.grid(row=2, column=0, sticky="ew", padx=(0, 12),
+                           pady=(12, 0))
 
-        charts = ttk.Frame(tab)
-        charts.pack(fill="both", expand=True, padx=8, pady=6)
-        self.workload_canvas = tk.Canvas(charts, bg=PANEL, height=190,
+        wl_card = Card(body, "Workload per member (hours)", bar=TEAL)
+        wl_card.grid(row=0, column=1, sticky="nsew")
+        self.workload_canvas = tk.Canvas(wl_card.body, bg=WHITE, height=170,
                                          highlightthickness=0)
-        self.workload_canvas.pack(side="left", fill="both", expand=True, padx=4)
-        self.compare_canvas = tk.Canvas(charts, bg=PANEL, height=190,
+        self.workload_canvas.pack(fill="both", expand=True, pady=(8, 0))
+
+        cmp_card = Card(body, "Plan cost: A* vs Greedy", bar=TEAL)
+        cmp_card.grid(row=1, column=1, rowspan=2, sticky="nsew", pady=(12, 0))
+        self.compare_canvas = tk.Canvas(cmp_card.body, bg=WHITE, height=150,
                                         highlightthickness=0)
-        self.compare_canvas.pack(side="left", fill="both", expand=True, padx=4)
+        self.compare_canvas.pack(fill="both", expand=True, pady=(8, 0))
+        tk.Label(cmp_card.body,
+                 text="Same input, two searches. A* is optimal; Greedy is fast "
+                      "but can overload a member.",
+                 bg=WHITE, fg=MUT, font=F_SMALL, justify="left",
+                 wraplength=340).pack(anchor="w", pady=(4, 0))
 
     def run_allocation(self, method):
         try:
@@ -389,22 +657,27 @@ class FairShareApp(tk.Tk):
         self._show_breakdown(out["breakdown"], method.upper(),
                              out["result"].expanded, out["result"].elapsed)
         fair = fairness(self.members, out["plan"], self.tasks)
-        self._draw_workload_chart(fair)
-        self.tabs.select(3)
+        self._draw_workload_chart(self.workload_canvas, fair)
+        self._draw_workload_chart(self.dash_workload_canvas, fair)
+        self.select_tab(3)
 
     def _show_breakdown(self, breakdown, label, expanded, elapsed):
         self.result_tree.delete(*self.result_tree.get_children())
-        for row in breakdown["rows"]:
+        for i, row in enumerate(breakdown["rows"]):
             self.result_tree.insert(
-                "", "end", text=row["task"],
-                values=(row["member"], row["finish_day"], row["deadline_day"],
-                        row["mismatch"], row["days_late"]))
+                "", "end",
+                values=(row["task"], row["member"], row["finish_day"],
+                        row["deadline_day"], row["mismatch"],
+                        f"{row['days_late']:g} d"),
+                tags=("late" if row["days_late"] > 0 else "ok",))
+        self.result_tree.tag_configure("late", foreground=TERRA)
+        self.result_tree.tag_configure("ok", foreground=INK)
         self.result_status.config(
-            text=f"{label}: cost g = {breakdown['g']}   "
-                 f"(mismatch {breakdown['mismatch_total']}, "
-                 f"lateness {breakdown['lateness_total']} d, "
-                 f"overload^2 {breakdown['overload_total']})   "
-                 f"nodes expanded {expanded}, time {elapsed:.3f}s")
+            text=f"{label}:  cost g = {breakdown['g']}   "
+                 f"(mismatch {breakdown['mismatch_total']} · "
+                 f"lateness {breakdown['lateness_total']:g} d · "
+                 f"overload² {breakdown['overload_total']:g})   ·   "
+                 f"nodes expanded {expanded}   ·   {elapsed:.3f} s")
 
     def run_compare(self):
         try:
@@ -417,11 +690,11 @@ class FairShareApp(tk.Tk):
         a, g = comp["astar"], comp["greedy"]
         self.result_status.config(
             text=f"A*: cost {a['cost']:.2f} (expanded {a['expanded']}, "
-                 f"{a['elapsed']:.3f}s)    Greedy: cost {g['cost']:.2f} "
-                 f"(expanded {g['expanded']}, {g['elapsed']:.3f}s)    "
+                 f"{a['elapsed']:.3f} s)    ·    Greedy: cost {g['cost']:.2f} "
+                 f"(expanded {g['expanded']}, {g['elapsed']:.3f} s)    ·    "
                  f"gap {comp['optimal_gap']:.2f}")
         self._draw_compare_chart(a["cost"], g["cost"])
-        self.tabs.select(3)
+        self.select_tab(3)
 
     def run_replan(self):
         try:
@@ -444,50 +717,66 @@ class FairShareApp(tk.Tk):
                              f"RE-PLAN from day {day:g} "
                              f"(frozen: {', '.join(out['frozen']) or 'none'})",
                              out["result"].expanded, out["result"].elapsed)
-        self.tabs.select(3)
+        fair = fairness(self.members, out["plan"], self.tasks)
+        self._draw_workload_chart(self.workload_canvas, fair)
+        self._draw_workload_chart(self.dash_workload_canvas, fair)
+        self.select_tab(3)
 
     # ------------------------------------------------------------- charts
-    def _draw_workload_chart(self, fair):
-        c = self.workload_canvas
+    def _draw_workload_chart(self, canvas, fair):
+        c = canvas
         c.delete("all")
-        c.create_text(10, 8, anchor="nw", text="Workload per member (hours)",
-                      fill=FG, font=("Segoe UI", 10, "bold"))
         hours = fair["hours"]
         if not hours:
             return
+        width = c.winfo_width() or 400
+        top, base = 42, 150
         max_h = max(hours.values()) or 1
-        width = c.winfo_width() or 460
-        bar_w = min(70, (width - 60) / max(1, len(hours)) - 12)
-        x = 40
-        for name, h in hours.items():
-            height = 130 * (h / max_h)
-            c.create_rectangle(x, 165 - height, x + bar_w, 165,
-                               fill=ACCENT, outline="")
-            c.create_text(x + bar_w / 2, 172, text=name, fill=FG,
-                          font=("Segoe UI", 9))
-            c.create_text(x + bar_w / 2, 158 - height, text=f"{h:g}",
-                          fill=WARN, font=("Segoe UI", 9, "bold"))
-            x += bar_w + 12
-        c.create_text(10, 30, anchor="nw",
-                      text=f"mean {fair['mean']} h   stdev {fair['stdev']}   "
-                           f"utilization: " + ", ".join(
-                               f"{k} {v}%" for k, v in fair["utilization_pct"].items()),
-                      fill=GOOD, font=("Segoe UI", 9))
+        scale_max = max_h * 1.15
+        for frac in (0.25, 0.5, 0.75, 1.0):
+            y = base - (base - top) * frac
+            c.create_line(20, y, width - 20, y, fill="#eee6d3")
+        names = list(hours.items())
+        bar_w = min(58, (width - 60) / len(names) - 24)
+        gap = (width - 60 - bar_w * len(names)) / (len(names) + 1)
+        x = 30 + gap
+        for i, (name, h) in enumerate(names):
+            height = (base - top) * (h / scale_max)
+            color = BAR_COLORS[i % len(BAR_COLORS)]
+            _rrect(c, x, base - height, x + bar_w, base, 8,
+                   fill=color, outline="")
+            c.create_text(x + bar_w / 2, base + 12, text=name, fill=MUT,
+                          font=F_SMALL)
+            c.create_text(x + bar_w / 2, base - height - 10, text=f"{h:g} h",
+                          fill=INK, font=(SANS, 9, "bold"))
+            x += bar_w + gap
+        c.create_text(24, 10, anchor="w",
+                      text=f"mean {fair['mean']} h   ·   stdev {fair['stdev']}",
+                      fill=MUT, font=F_SMALL)
+        c.create_text(24, 24, anchor="w",
+                      text="utilization: " + ", ".join(
+                          f"{k} {v}%" for k, v in
+                          fair["utilization_pct"].items()),
+                      fill=MUT, font=F_SMALL)
 
     def _draw_compare_chart(self, astar_cost, greedy_cost):
         c = self.compare_canvas
         c.delete("all")
-        c.create_text(10, 8, anchor="nw", text="Plan cost: A* vs Greedy",
-                      fill=FG, font=("Segoe UI", 10, "bold"))
-        max_c = max(astar_cost, greedy_cost, 1)
+        width = c.winfo_width() or 360
+        top, base = 34, 130
+        max_c = max(astar_cost, greedy_cost, 1) * 1.15
+        for frac in (0.25, 0.5, 0.75, 1.0):
+            y = base - (base - top) * frac
+            c.create_line(20, y, width - 20, y, fill="#eee6d3")
+        slot = (width - 60) / 2
         for i, (label, cost, color) in enumerate(
-                (("A*", astar_cost, ACCENT), ("Greedy", greedy_cost, WARN))):
-            height = 130 * (cost / max_c)
-            x = 90 + i * 130
-            c.create_rectangle(x, 165 - height, x + 70, 165, fill=color, outline="")
-            c.create_text(x + 35, 172, text=label, fill=FG, font=("Segoe UI", 9))
-            c.create_text(x + 35, 158 - height, text=f"{cost:.1f}",
-                          fill=FG, font=("Segoe UI", 9, "bold"))
+                (("A*", astar_cost, TEAL), ("Greedy", greedy_cost, TERRA))):
+            height = (base - top) * (cost / max_c)
+            x = 30 + slot * i + (slot - 64) / 2
+            _rrect(c, x, base - height, x + 64, base, 8, fill=color, outline="")
+            c.create_text(x + 32, base + 12, text=label, fill=MUT, font=F_SMALL)
+            c.create_text(x + 32, base - height - 10, text=f"{cost:.0f}",
+                          fill=INK, font=(SANS, 10, "bold"))
 
     # -------------------------------------------------------------- data
     def save_json(self):
