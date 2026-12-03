@@ -8,9 +8,20 @@ Only the standard library is used; every widget below is plain tkinter/ttk.
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog, font as tkfont
 
+# On Windows, mark the app DPI-aware before any window exists so text and
+# shapes render crisply on scaled (high-DPI) displays instead of blurry.
+import sys as _sys
+if _sys.platform.startswith("win"):
+    try:
+        import ctypes
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)
+    except Exception:
+        pass
+
 from data_manager import (load_project, save_project, scenario_1,
                           scenario_2, scenario_3)
-from models import Member, Task, TASK_STATUSES, SKILL_MIN, SKILL_MAX
+from models import (Member, Task, TASK_STATUSES,
+                    SKILL_CATEGORIES, format_day, format_day_full)
 from scheduler import allocate, compare, fairness, replan
 from validator import ValidationError, validate_member, validate_project, validate_task
 
@@ -42,26 +53,6 @@ F_SMALL = (SANS, 9)
 F_NOTE = (SANS, 10)
 
 BAR_COLORS = [TEAL, GOLD, TERRA, SAGE]
-
-
-def _parse_skills(text: str) -> dict:
-    """Parse 'research:4, writing:3' into a skills dict."""
-    skills = {}
-    text = text.strip()
-    if not text:
-        return skills
-    for part in text.split(","):
-        if ":" not in part:
-            raise ValidationError(
-                f"Skills must look like 'research:4, writing:3' (bad part: '{part.strip()}').")
-        category, level = part.split(":", 1)
-        category = category.strip()
-        try:
-            level = int(level.strip())
-        except ValueError:
-            raise ValidationError(f"Skill level for '{category}' must be a number 1-5.")
-        skills[category] = level
-    return skills
 
 
 def _parse_dependencies(text: str) -> list:
@@ -286,8 +277,8 @@ class FairShareApp(tk.Tk):
         cards.columnconfigure((0, 1, 2, 3), weight=1, uniform="c")
         self.card_members = self._stat_card(cards, 0, "TEAM MEMBERS", "●", TEAL)
         self.card_tasks = self._stat_card(cards, 1, "OPEN TASKS", "◆", GOLD)
-        self.card_hours = self._stat_card(cards, 2, "TOTAL WORKLOAD", "▲", TERRA, "0 h")
-        self.card_capacity = self._stat_card(cards, 3, "WEEKLY CAPACITY", "■", SAGE, "0 h")
+        self.card_hours = self._stat_card(cards, 2, "HOURS OF WORK TO DO", "▲", TERRA, "0 h")
+        self.card_capacity = self._stat_card(cards, 3, "TEAM HOURS PER WEEK", "■", SAGE, "0 h")
 
         actions = tk.Frame(content, bg=BG)
         actions.pack(anchor="w", pady=(20, 0))
@@ -312,7 +303,7 @@ class FairShareApp(tk.Tk):
         Pill(chips, "Scenario 3  ·  Day-5 re-plan", lambda: self.load_scenario(3),
              kind="chip", height=34, font=F_TEXT).pack(side="left")
 
-        chart_card = Card(content, "Workload per member", bar=TEAL)
+        chart_card = Card(content, "Hours each member will do", bar=TEAL)
         chart_card.pack(fill="both", expand=True, pady=(22, 0))
         self.dash_workload_canvas = tk.Canvas(chart_card.body, bg=WHITE,
                                               height=200, highlightthickness=0)
@@ -359,10 +350,10 @@ class FairShareApp(tk.Tk):
             table_card.body, columns=("name", "hours", "skills"),
             show="headings", height=5, style="Paper.Treeview")
         self.member_tree.heading("name", text="NAME")
-        self.member_tree.heading("hours", text="WEEKLY HOURS")
-        self.member_tree.heading("skills", text="SKILLS (1-5)")
+        self.member_tree.heading("hours", text="HOURS PER WEEK")
+        self.member_tree.heading("skills", text="SKILLS")
         self.member_tree.column("name", width=140)
-        self.member_tree.column("hours", width=110, anchor="center")
+        self.member_tree.column("hours", width=150, anchor="center")
         self.member_tree.column("skills", width=300)
         self.member_tree.pack(fill="both", expand=True, pady=(10, 0))
 
@@ -372,36 +363,51 @@ class FairShareApp(tk.Tk):
         form.pack(fill="both", expand=True)
         tk.Label(form, text="Name", bg=WHITE, fg=MUT,
                  font=F_LABEL).grid(row=0, column=0, sticky="w", pady=(10, 2))
-        tk.Label(form, text="Weekly hours", bg=WHITE, fg=MUT,
+        tk.Label(form, text="Hours per week", bg=WHITE, fg=MUT,
                  font=F_LABEL).grid(row=0, column=1, sticky="w", pady=(10, 2))
         self.m_name = _entry(form, 18)
         self.m_name.grid(row=1, column=0, sticky="w", padx=(0, 8), ipady=3)
         self.m_hours = _entry(form, 8)
         self.m_hours.grid(row=1, column=1, sticky="w", ipady=3)
-        tk.Label(form, text="Skills (e.g. research:4, writing:3)", bg=WHITE,
-                 fg=MUT, font=F_LABEL).grid(row=2, column=0, columnspan=2,
-                                            sticky="w", pady=(10, 2))
-        self.m_skills = _entry(form, 30)
-        self.m_skills.grid(row=3, column=0, columnspan=2, sticky="we", ipady=3)
+        tk.Label(form, text="Skills: pick from the list or type your own, then Add skill",
+                 bg=WHITE, fg=MUT, font=F_LABEL).grid(
+                     row=2, column=0, columnspan=3, sticky="w", pady=(10, 2))
+        self.m_skill_cat = ttk.Combobox(form, values=SKILL_CATEGORIES,
+                                        width=14, font=F_TEXT)
+        self.m_skill_cat.set("coding")
+        self.m_skill_cat.grid(row=3, column=0, sticky="w", padx=(0, 6))
+        Pill(form, "Add skill", self.add_skill_row, kind="outline",
+             color=TEAL, height=32).grid(row=3, column=1, sticky="w")
+        self.m_skill_box = tk.Listbox(form, height=3, width=34, bg=WHITE,
+                                      fg=INK, font=F_TEXT, relief="flat",
+                                      highlightbackground=BORD,
+                                      highlightthickness=1,
+                                      activestyle="none")
+        self.m_skill_box.grid(row=4, column=0, columnspan=2, sticky="we",
+                              pady=(6, 0))
+        Pill(form, "Remove selected skill", self.remove_skill_row,
+             kind="outline", color=TERRA, height=30).grid(
+                 row=4, column=2, sticky="nw", pady=(6, 0))
         btns = tk.Frame(form, bg=WHITE)
-        btns.grid(row=4, column=0, columnspan=2, sticky="w", pady=(16, 4))
+        btns.grid(row=5, column=0, columnspan=3, sticky="w", pady=(14, 4))
         Pill(btns, "Add member", self.add_member, kind="solid",
              color=TEAL, fg=BG, height=38).pack(side="left", padx=(0, 10))
         Pill(btns, "Delete selected", self.delete_member, kind="outline",
              color=GOLD, height=38).pack(side="left")
 
         NoteStrip(
-            content, "Tip",
-            "Skills are rated 1-5 per category. The allocator uses them for the "
-            "skill-mismatch cost: assigning a task below its required level "
-            "raises the plan cost.",
+            content, "How this works",
+            "Hours per week is the time the member can give the project - the "
+            "planner divides tasks so everyone gets a fair share of the total "
+            "hours. If a task goes to someone who does not have its skill, "
+            "the plan cost goes up.",
             edge=GOLD).grid(row=1, column=0, columnspan=2, sticky="ew",
                             pady=(14, 0))
 
     def refresh_members(self):
         self.member_tree.delete(*self.member_tree.get_children())
         for i, m in enumerate(self.members):
-            skills = ", ".join(f"{k}:{v}" for k, v in m.skills.items())
+            skills = ", ".join(m.skills)
             tag = "even" if i % 2 == 0 else "odd"
             self.member_tree.insert("", "end",
                                     values=(m.name, f"{m.weekly_hours:g} h", skills),
@@ -410,15 +416,38 @@ class FairShareApp(tk.Tk):
         self.member_tree.tag_configure("odd", background=WHITE)
         self.refresh_dashboard()
 
+    def add_skill_row(self):
+        """Add the picked or typed skill to the new member's skill list."""
+        skill = self.m_skill_cat.get().strip()
+        if not skill:
+            messagebox.showerror("Invalid skill", "Pick or type a skill name.")
+            return
+        existing = {line.strip() for line in self.m_skill_box.get(0, "end")}
+        if skill in existing:
+            messagebox.showinfo("Already added",
+                                f"'{skill}' is already in the list.")
+            return
+        self.m_skill_box.insert("end", skill)
+
+    def remove_skill_row(self):
+        selected = self.m_skill_box.curselection()
+        if selected:
+            self.m_skill_box.delete(selected[0])
+
+    def _skills_from_box(self) -> list:
+        return [line.strip() for line in self.m_skill_box.get(0, "end")
+                if line.strip()]
+
     def add_member(self):
         try:
             hours = float(self.m_hours.get())
         except ValueError:
-            messagebox.showerror("Invalid input", "Weekly hours must be a number.")
+            messagebox.showerror("Invalid input",
+                                 "Hours per week must be a number.")
             return
         try:
             member = Member(self.m_name.get().strip(),
-                            _parse_skills(self.m_skills.get()), hours)
+                            self._skills_from_box(), hours)
             validate_member(member, [m.name for m in self.members])
         except ValidationError as e:
             messagebox.showerror("Invalid member", str(e))
@@ -427,7 +456,7 @@ class FairShareApp(tk.Tk):
         self.refresh_members()
         self.m_name.delete(0, "end")
         self.m_hours.delete(0, "end")
-        self.m_skills.delete(0, "end")
+        self.m_skill_box.delete(0, "end")
 
     def delete_member(self):
         selected = self.member_tree.selection()
@@ -449,8 +478,8 @@ class FairShareApp(tk.Tk):
             columns=("name", "hours", "deadline", "skill", "deps", "status"),
             show="headings", height=7, style="Paper.Treeview")
         self.task_tree.heading("name", text="TASK")
-        self.task_tree.heading("hours", text="HOURS")
-        self.task_tree.heading("deadline", text="DEADLINE")
+        self.task_tree.heading("hours", text="HOURS NEEDED")
+        self.task_tree.heading("deadline", text="DUE")
         self.task_tree.heading("skill", text="REQUIRED SKILL")
         self.task_tree.heading("deps", text="DEPENDS ON")
         self.task_tree.heading("status", text="STATUS")
@@ -468,11 +497,12 @@ class FairShareApp(tk.Tk):
         form_card.pack(fill="x", pady=(14, 0))
         form = tk.Frame(form_card.body, bg=WHITE)
         form.pack(fill="both", expand=True)
-        fields = [("Name", 20), ("Hours", 8), ("Deadline day", 11),
-                  ("Skill category", 14), (f"Level {SKILL_MIN}-{SKILL_MAX}", 9),
+        fields = [("Name", 20), ("Hours needed", 9),
+                  ("Deadline day (day 0 = 1/12)", 9),
                   ("Depends on (comma)", 20), ("Status", 12)]
         self.t_fields = {}
-        for col, (label, width) in enumerate(fields):
+        col = 0
+        for label, width in fields:
             tk.Label(form, text=label, bg=WHITE, fg=MUT,
                      font=F_LABEL).grid(row=0, column=col, sticky="w",
                                         padx=(0, 10), pady=(10, 2))
@@ -486,20 +516,31 @@ class FairShareApp(tk.Tk):
                 e = _entry(form, width)
                 e.grid(row=1, column=col, sticky="w", padx=(0, 10), ipady=3)
                 self.t_fields[label] = e
+            col += 1
+        # The skill is picked from a list or typed as a plain word.
+        tk.Label(form, text="Skill", bg=WHITE, fg=MUT,
+                 font=F_LABEL).grid(row=0, column=col, sticky="w",
+                                    padx=(0, 10), pady=(10, 2))
+        self.t_category = ttk.Combobox(form, values=SKILL_CATEGORIES,
+                                       width=13, font=F_TEXT)
+        self.t_category.set("coding")
+        self.t_category.grid(row=1, column=col, sticky="w", padx=(0, 10))
         self.t_name = self.t_fields["Name"]
-        self.t_hours = self.t_fields["Hours"]
-        self.t_deadline = self.t_fields["Deadline day"]
-        self.t_category = self.t_fields["Skill category"]
-        self.t_level = self.t_fields[f"Level {SKILL_MIN}-{SKILL_MAX}"]
+        self.t_hours = self.t_fields["Hours needed"]
+        self.t_deadline = self.t_fields["Deadline day (day 0 = 1/12)"]
         self.t_deps = self.t_fields["Depends on (comma)"]
 
         btns = tk.Frame(form, bg=WHITE)
-        btns.grid(row=2, column=0, columnspan=len(fields), sticky="w",
+        btns.grid(row=2, column=0, columnspan=8, sticky="w",
                   pady=(14, 2))
         Pill(btns, "Add task", self.add_task, kind="solid", color=TEAL,
              fg=BG, height=36).pack(side="left", padx=(0, 10))
-        Pill(btns, "Update status of selected", self.update_task_status,
-             kind="outline", color=GOLD, height=36).pack(side="left", padx=(0, 10))
+        Pill(btns, "Mark selected done", self.mark_selected_done,
+             kind="solid", color=SAGE, fg=WHITE, height=36).pack(
+                 side="left", padx=(0, 10))
+        Pill(btns, "Mark selected pending", self.mark_selected_pending,
+             kind="outline", color=GOLD, height=36).pack(side="left",
+                                                         padx=(0, 10))
         Pill(btns, "Delete selected", self.delete_task, kind="outline",
              color=TERRA, height=36).pack(side="left")
 
@@ -508,8 +549,9 @@ class FairShareApp(tk.Tk):
         for t in self.tasks:
             self.task_tree.insert(
                 "", "end",
-                values=(t.name, f"{t.estimated_hours:g}", f"{t.deadline_day:g}",
-                        f"{t.required_skill_category}:{t.required_skill_level}",
+                values=(t.name, f"{t.estimated_hours:g}",
+                        format_day_full(t.deadline_day),
+                        t.required_skill,
                         ", ".join(t.dependencies) or "-", t.status),
                 tags=(t.status,))
         self.refresh_dashboard()
@@ -518,13 +560,12 @@ class FairShareApp(tk.Tk):
         try:
             hours = float(self.t_hours.get())
             deadline = float(self.t_deadline.get())
-            level = int(self.t_level.get())
         except ValueError:
             messagebox.showerror("Invalid input",
-                                 "Hours, deadline and level must be numbers.")
+                                 "Hours and deadline must be numbers.")
             return
         task = Task(self.t_name.get().strip(), hours, deadline,
-                    self.t_category.get().strip() or "general", level,
+                    self.t_category.get().strip() or "general",
                     _parse_dependencies(self.t_deps.get()), self.t_status.get())
         try:
             validate_task(task, [t.name for t in self.tasks])
@@ -533,21 +574,27 @@ class FairShareApp(tk.Tk):
             return
         self.tasks.append(task)
         self.refresh_tasks()
-        for entry in (self.t_name, self.t_hours, self.t_deadline,
-                      self.t_category, self.t_level, self.t_deps):
+        for entry in (self.t_name, self.t_hours, self.t_deadline, self.t_deps):
             entry.delete(0, "end")
 
-    def update_task_status(self):
+    def _set_selected_status(self, new_status: str):
         selected = self.task_tree.selection()
         if not selected:
-            messagebox.showinfo("Select a task", "Select a task in the table first.")
+            messagebox.showinfo("Select a task",
+                                "Click a task in the table first, then use "
+                                "this button to change its status.")
             return
         name = self.task_tree.item(selected[0], "values")[0]
-        new_status = self.t_status.get()
         for t in self.tasks:
             if t.name == name:
                 t.status = new_status
         self.refresh_tasks()
+
+    def mark_selected_done(self):
+        self._set_selected_status("done")
+
+    def mark_selected_pending(self):
+        self._set_selected_status("pending")
 
     def delete_task(self):
         selected = self.task_tree.selection()
@@ -566,10 +613,10 @@ class FairShareApp(tk.Tk):
 
         controls = tk.Frame(content, bg=BG)
         controls.pack(fill="x")
-        Pill(controls, "Run A*", lambda: self.run_allocation("astar"),
+        Pill(controls, "Run A* (best plan)", lambda: self.run_allocation("astar"),
              kind="solid", color=TEAL, fg=BG, height=40).pack(side="left",
                                                               padx=(0, 10))
-        Pill(controls, "Run Greedy", lambda: self.run_allocation("greedy"),
+        Pill(controls, "Run Greedy (quick plan)", lambda: self.run_allocation("greedy"),
              kind="outline", color=TEAL, height=40).pack(side="left", padx=(0, 10))
         Pill(controls, "Compare A* vs Greedy", self.run_compare,
              kind="outline", color=GOLD, height=40).pack(side="left", padx=(0, 16))
@@ -577,8 +624,10 @@ class FairShareApp(tk.Tk):
                  font=F_TEXT).pack(side="left")
         self.replan_day = _entry(controls, 5)
         self.replan_day.insert(0, "5")
-        self.replan_day.pack(side="left", padx=(6, 10), ipady=3)
-        Pill(controls, "Re-plan (freeze done)", self.run_replan,
+        self.replan_day.pack(side="left", padx=(6, 4), ipady=3)
+        tk.Label(controls, text="(day 0 = 1/12)", bg=BG, fg=MUT,
+                 font=F_SMALL).pack(side="left", padx=(0, 10))
+        Pill(controls, "Re-plan (keeps done)", self.run_replan,
              kind="outline", color=TEAL, height=40).pack(side="left")
 
         status_card = tk.Frame(content, bg=WHITE, highlightbackground=BORD,
@@ -586,7 +635,9 @@ class FairShareApp(tk.Tk):
         status_card.pack(fill="x", pady=(14, 0))
         tk.Frame(status_card, bg=TEAL, width=5).pack(side="left", fill="y")
         self.result_status = tk.Label(
-            status_card, text="Run A* or Compare to see the allocation plan.",
+            status_card, text="Press 'Run A* (best plan)' to see who should "
+                              "do what, or 'Compare A* vs Greedy' to see why "
+                              "A* is worth it.",
             bg=WHITE, fg=INK, font=(SANS, 10, "bold"), anchor="w",
             justify="left", wraplength=1000)
         self.result_status.pack(side="left", fill="x", expand=True,
@@ -598,7 +649,7 @@ class FairShareApp(tk.Tk):
         body.columnconfigure(1, weight=2)
         body.rowconfigure(1, weight=1)
 
-        table_card = Card(body, "Allocation results", bar=TEAL)
+        table_card = Card(body, "The plan - who does what", bar=TEAL)
         table_card.grid(row=0, column=0, rowspan=2, sticky="nsew",
                         padx=(0, 12))
         self.result_tree = ttk.Treeview(
@@ -606,14 +657,17 @@ class FairShareApp(tk.Tk):
             columns=("task", "member", "finish", "deadline", "mismatch", "late"),
             show="headings", height=8, style="Paper.Treeview")
         self.result_tree.heading("task", text="TASK")
-        self.result_tree.heading("member", text="MEMBER")
-        self.result_tree.heading("finish", text="FINISH")
-        self.result_tree.heading("deadline", text="DEADLINE")
-        self.result_tree.heading("mismatch", text="MISMATCH")
-        self.result_tree.heading("late", text="LATE")
-        self.result_tree.column("task", width=170)
-        for col in ("member", "finish", "deadline", "mismatch", "late"):
-            self.result_tree.column(col, width=88, anchor="center")
+        self.result_tree.heading("member", text="WHO")
+        self.result_tree.heading("finish", text="FINISHES")
+        self.result_tree.heading("deadline", text="DUE")
+        self.result_tree.heading("mismatch", text="MISSING")
+        self.result_tree.heading("late", text="DAYS LATE")
+        self.result_tree.column("task", width=215)
+        self.result_tree.column("member", width=80, anchor="center")
+        self.result_tree.column("finish", width=150, anchor="center")
+        self.result_tree.column("deadline", width=140, anchor="center")
+        for col in ("mismatch", "late"):
+            self.result_tree.column(col, width=100, anchor="center")
         self.result_tree.pack(fill="both", expand=True, pady=(10, 0))
 
         self.gap_note = NoteStrip(
@@ -625,7 +679,7 @@ class FairShareApp(tk.Tk):
         self.gap_note.grid(row=2, column=0, sticky="ew", padx=(0, 12),
                            pady=(12, 0))
 
-        wl_card = Card(body, "Workload per member (hours)", bar=TEAL)
+        wl_card = Card(body, "Hours each member will do", bar=TEAL)
         wl_card.grid(row=0, column=1, sticky="nsew")
         self.workload_canvas = tk.Canvas(wl_card.body, bg=WHITE, height=170,
                                          highlightthickness=0)
@@ -637,8 +691,9 @@ class FairShareApp(tk.Tk):
                                         highlightthickness=0)
         self.compare_canvas.pack(fill="both", expand=True, pady=(8, 0))
         tk.Label(cmp_card.body,
-                 text="Same input, two searches. A* is optimal; Greedy is fast "
-                      "but can overload a member.",
+                 text="Same tasks, two search methods. A* always finds the "
+                      "cheapest plan; Greedy is faster but can overload "
+                      "someone.",
                  bg=WHITE, fg=MUT, font=F_SMALL, justify="left",
                  wraplength=340).pack(anchor="w", pady=(4, 0))
 
@@ -666,18 +721,20 @@ class FairShareApp(tk.Tk):
         for i, row in enumerate(breakdown["rows"]):
             self.result_tree.insert(
                 "", "end",
-                values=(row["task"], row["member"], row["finish_day"],
-                        row["deadline_day"], row["mismatch"],
+                values=(row["task"], row["member"],
+                        format_day_full(row["finish_day"]),
+                        format_day_full(row["deadline_day"]),
+                        "yes" if row["mismatch"] else "no",
                         f"{row['days_late']:g} d"),
                 tags=("late" if row["days_late"] > 0 else "ok",))
         self.result_tree.tag_configure("late", foreground=TERRA)
         self.result_tree.tag_configure("ok", foreground=INK)
         self.result_status.config(
-            text=f"{label}:  cost g = {breakdown['g']}   "
-                 f"(mismatch {breakdown['mismatch_total']} · "
-                 f"lateness {breakdown['lateness_total']:g} d · "
-                 f"overload² {breakdown['overload_total']:g})   ·   "
-                 f"nodes expanded {expanded}   ·   {elapsed:.3f} s")
+            text=f"{label}: plan cost {breakdown['g']} - "
+                 f"missing skills {breakdown['mismatch_total']:g}, "
+                 f"{breakdown['lateness_total']:g} days late, "
+                 f"overload {breakdown['overload_total']:g}. "
+                 f"Checked {expanded} options in {elapsed:.2f} s.")
 
     def run_compare(self):
         try:
@@ -688,11 +745,15 @@ class FairShareApp(tk.Tk):
         comp = compare(self.members, self.tasks)
         self.last_compare = comp
         a, g = comp["astar"], comp["greedy"]
+        gap = comp["optimal_gap"]
+        if gap > 1e-9:
+            verdict = f"A* is better by {gap:.2f}"
+        else:
+            verdict = "both found the same cost here"
         self.result_status.config(
-            text=f"A*: cost {a['cost']:.2f} (expanded {a['expanded']}, "
-                 f"{a['elapsed']:.3f} s)    ·    Greedy: cost {g['cost']:.2f} "
-                 f"(expanded {g['expanded']}, {g['elapsed']:.3f} s)    ·    "
-                 f"gap {comp['optimal_gap']:.2f}")
+            text=f"A*: cost {a['cost']:.2f} (checked {a['expanded']} options)"
+                 f"   ·   Greedy: cost {g['cost']:.2f} (checked "
+                 f"{g['expanded']} options)   ·   {verdict}.")
         self._draw_compare_chart(a["cost"], g["cost"])
         self.select_tab(3)
 
@@ -714,8 +775,9 @@ class FairShareApp(tk.Tk):
             return
         self.last_plan = out["plan"]
         self._show_breakdown(out["breakdown"],
-                             f"RE-PLAN from day {day:g} "
-                             f"(frozen: {', '.join(out['frozen']) or 'none'})",
+                             f"RE-PLAN from {format_day(day)} (day {day:g}); "
+                             f"finished tasks stay fixed "
+                             f"({', '.join(out['frozen']) or 'none'})",
                              out["result"].expanded, out["result"].elapsed)
         fair = fairness(self.members, out["plan"], self.tasks)
         self._draw_workload_chart(self.workload_canvas, fair)
@@ -754,7 +816,7 @@ class FairShareApp(tk.Tk):
                       text=f"mean {fair['mean']} h   ·   stdev {fair['stdev']}",
                       fill=MUT, font=F_SMALL)
         c.create_text(24, 24, anchor="w",
-                      text="utilization: " + ", ".join(
+                      text="share of weekly hours: " + ", ".join(
                           f"{k} {v}%" for k, v in
                           fair["utilization_pct"].items()),
                       fill=MUT, font=F_SMALL)
@@ -804,10 +866,12 @@ class FairShareApp(tk.Tk):
     def load_scenario(self, number):
         if number == 1:
             self.members, self.tasks = scenario_1()
-            note = "Scenario 1 loaded: 3 members, 6 tasks, 36 h, 14 h capacity each."
+            note = ("Scenario 1 loaded: 3 members, 6 real project tasks, "
+                    "36 hours of work, 14 hours per week each.")
         elif number == 2:
             self.members, self.tasks = scenario_2()
-            note = "Scenario 2 loaded: Design Survey -> Collect Data -> Write Report."
+            note = ("Scenario 2 loaded: Design the Solution -> "
+                    "Build the Prototype -> Write the Report.")
         else:
             self.members, self.tasks, day, who, lost = scenario_3()
             for m in self.members:
@@ -816,7 +880,8 @@ class FairShareApp(tk.Tk):
             self.replan_day.delete(0, "end")
             self.replan_day.insert(0, str(int(day)))
             note = (f"Scenario 3 loaded: 2 tasks done, {who} now has "
-                    f"{14 - lost:.0f} h/week. Press 'Re-plan (freeze done)'.")
+                    f"{14 - lost:.0f} h/week. Press 'Re-plan (keeps done)' "
+                    f"- today is day {day:g} ({format_day(day)}).")
         self.refresh_members()
         self.refresh_tasks()
         self.dash_status.config(text=note)
