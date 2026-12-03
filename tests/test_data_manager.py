@@ -4,7 +4,7 @@ import unittest
 
 from data_manager import (load_project, save_project, scenario_1,
                           scenario_2, scenario_3, write_sample_files)
-from scheduler import replan
+from scheduler import allocate, compare, replan
 from validator import validate_project
 
 
@@ -63,6 +63,26 @@ class TestReplan(unittest.TestCase):
             if m.name == who:
                 m.weekly_hours -= lost
         out = replan(members, tasks, day)  # must not raise
+
+
+class TestAllocateWithDoneTasks(unittest.TestCase):
+    """Regression: plain allocate/compare on a project that already has
+    done tasks must not report 'no valid assignment' (done tasks satisfy
+    dependencies; only open tasks are planned)."""
+
+    def test_astar_ignores_done_tasks_but_respects_their_dependencies(self):
+        members, tasks, day, who, lost = scenario_3()
+        out = allocate(members, tasks, "astar")  # must not raise
+        planned = {t for t, _ in out["plan"]}
+        open_names = {t.name for t in tasks if t.status != "done"}
+        self.assertEqual(planned, open_names)
+
+    def test_greedy_and_compare_also_work_with_done_tasks(self):
+        members, tasks, day, who, lost = scenario_3()
+        g = allocate(members, tasks, "greedy")  # must not raise
+        self.assertTrue(g["plan"])
+        comp = compare(members, tasks)  # must not raise
+        self.assertGreaterEqual(comp["astar"]["cost"], 0)
 
 
 if __name__ == "__main__":
