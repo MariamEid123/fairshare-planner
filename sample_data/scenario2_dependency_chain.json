@@ -2,61 +2,55 @@
   "members": [
     {
       "name": "Mariam",
-      "skills": {
-        "design": 4,
-        "research": 3,
-        "writing": 3
-      },
-      "weekly_hours": 12
+      "skills": [
+        "design",
+        "writing"
+      ],
+      "weekly_hours": 12.0
     },
     {
       "name": "Sama",
-      "skills": {
-        "design": 2,
-        "research": 5,
-        "writing": 4
-      },
-      "weekly_hours": 12
+      "skills": [
+        "research",
+        "writing"
+      ],
+      "weekly_hours": 12.0
     },
     {
       "name": "Shahd",
-      "skills": {
-        "design": 3,
-        "research": 2,
-        "writing": 5
-      },
-      "weekly_hours": 12
+      "skills": [
+        "design",
+        "research"
+      ],
+      "weekly_hours": 12.0
     }
   ],
   "tasks": [
     {
-      "name": "Design Survey",
+      "name": "Design the Solution",
       "estimated_hours": 5,
       "deadline_day": 4,
-      "required_skill_category": "design",
-      "required_skill_level": 3,
+      "required_skill": "design",
       "dependencies": [],
       "status": "pending"
     },
     {
-      "name": "Collect Data",
+      "name": "Build the Prototype",
       "estimated_hours": 9,
       "deadline_day": 9,
-      "required_skill_category": "research",
-      "required_skill_level": 4,
+      "required_skill": "research",
       "dependencies": [
-        "Design Survey"
+        "Design the Solution"
       ],
       "status": "pending"
     },
     {
-      "name": "Write Report",
+      "name": "Write the Report",
       "estimated_hours": 7,
       "deadline_day": 14,
-      "required_skill_category": "writing",
-      "required_skill_level": 4,
+      "required_skill": "writing",
       "dependencies": [
-        "Collect Data"
+        "Build the Prototype"
       ],
       "status": "pending"
     }
