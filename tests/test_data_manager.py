@@ -38,8 +38,10 @@ class TestDataManager(unittest.TestCase):
     def test_scenario_2_chain(self):
         _, tasks = scenario_2()
         by_name = {t.name: t for t in tasks}
-        self.assertEqual(by_name["Collect Data"].dependencies, ["Design Survey"])
-        self.assertEqual(by_name["Write Report"].dependencies, ["Collect Data"])
+        self.assertEqual(by_name["Build the Prototype"].dependencies,
+                         ["Design the Solution"])
+        self.assertEqual(by_name["Write the Report"].dependencies,
+                         ["Build the Prototype"])
 
 
 class TestReplan(unittest.TestCase):
@@ -49,10 +51,11 @@ class TestReplan(unittest.TestCase):
             if m.name == who:
                 m.weekly_hours -= lost
         out = replan(members, tasks, day)
-        self.assertEqual(set(out["frozen"]), {"Collect Data", "Build Prototype"})
+        self.assertEqual(set(out["frozen"]),
+                         {"Research Related Work", "Implement the Algorithm"})
         planned = {t for t, _ in out["plan"]}
-        self.assertNotIn("Collect Data", planned)
-        self.assertNotIn("Build Prototype", planned)
+        self.assertNotIn("Research Related Work", planned)
+        self.assertNotIn("Implement the Algorithm", planned)
         # Every remaining open task is planned.
         open_names = {t.name for t in tasks if t.status != "done"}
         self.assertEqual(planned, open_names)
