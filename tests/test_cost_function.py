@@ -12,33 +12,31 @@ class TestCostFunction(unittest.TestCase):
         self.mbn = {m.name: m for m in self.members}
         self.tbn = {t.name: t for t in self.tasks}
 
-    def test_skill_mismatch(self):
-        m = Member("A", {"research": 3}, 10)
-        t = Task("T", 4, 5, "research", 5)
-        self.assertEqual(skill_mismatch(m, t), 2)
-        m2 = Member("B", {"research": 5}, 10)
-        self.assertEqual(skill_mismatch(m2, t), 0)
+    def test_skill_mismatch_is_binary(self):
+        t = Task("T", 4, 5, "research")
+        self.assertEqual(skill_mismatch(Member("A", ["coding"], 10), t), 1)
+        self.assertEqual(skill_mismatch(Member("B", ["research"], 10), t), 0)
 
     def test_schedule_respects_dependencies(self):
-        assignment = (("Collect Data", "Mariam"),
-                      ("Analyse Data", "Mariam"))
+        assignment = (("Research Related Work", "Mariam"),
+                      ("Analyse the Results", "Mariam"))
         finishes = schedule(assignment, self.tbn, self.mbn)
-        self.assertLessEqual(finishes["Collect Data"],
-                             finishes["Analyse Data"])
-        # Analyse Data cannot start before Collect Data finishes.
-        self.assertGreaterEqual(finishes["Analyse Data"],
-                                finishes["Collect Data"])
+        self.assertLessEqual(finishes["Research Related Work"],
+                             finishes["Analyse the Results"])
+        # Analyse the Results cannot start before Research Related Work finishes.
+        self.assertGreaterEqual(finishes["Analyse the Results"],
+                                finishes["Research Related Work"])
 
     def test_g_is_sum_of_terms(self):
         # Perfect-skill assignment, generous deadlines -> zero cost.
-        members = [Member("A", {"research": 5}, 40)]
-        tasks = [Task("T", 4, 30, "research", 5)]
+        members = [Member("A", ["research"], 40)]
+        tasks = [Task("T", 4, 30, "research")]
         cost = g_cost((("T", "A"),), {"T": tasks[0]}, {"A": members[0]})
         self.assertEqual(cost, 0.0)
 
     def test_overload_is_quadratic(self):
-        members = [Member("A", {"research": 5}, 4)]
-        tasks = [Task("T", 8, 30, "research", 5)]
+        members = [Member("A", ["research"], 4)]
+        tasks = [Task("T", 8, 30, "research")]
         cost = g_cost((("T", "A"),), {"T": tasks[0]}, {"A": members[0]})
         self.assertEqual(cost, 2.0 * (8 - 4) ** 2)
 
