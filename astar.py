@@ -62,8 +62,12 @@ def best_first_search(members: List[Member], tasks: List[Task],
     counter = itertools.count()
     start: Assignment = ()
     start_h = h_cost(open_tasks, members)
-    frontier: List[Tuple[float, float, int, Assignment]] = []
-    heapq.heappush(frontier, (start_h, 0.0, next(counter), start))
+    # Heap entries are (priority, insertion counter, g, assignment). The
+    # counter comes before g so that equal priorities pop in insertion
+    # order; g is only carried along for the stale-entry check, never used
+    # for ordering (otherwise Greedy would silently become uniform-cost).
+    frontier: List[Tuple[float, int, float, Assignment]] = []
+    heapq.heappush(frontier, (start_h, next(counter), 0.0, start))
     best_g: Dict[frozenset, float] = {frozenset(): 0.0}
 
     expanded = 0
@@ -71,7 +75,7 @@ def best_first_search(members: List[Member], tasks: List[Task],
     t0 = time.perf_counter()
 
     while frontier:
-        f, g, _, assignment = heapq.heappop(frontier)
+        f, _, g, assignment = heapq.heappop(frontier)
         key = frozenset(assignment)
         if g > best_g.get(key, float("inf")):
             continue  # stale heap entry; a cheaper path to this state exists
@@ -94,7 +98,8 @@ def best_first_search(members: List[Member], tasks: List[Task],
                     new_h = h_cost(remaining, members)
                     priority = (new_g + new_h) if use_g else new_h
                     heapq.heappush(frontier,
-                                   (priority, new_g, next(counter), new_assignment))
+                                   (priority, next(counter), new_g,
+                                    new_assignment))
                     generated += 1
 
     raise RuntimeError("No valid assignment exists (check dependencies for cycles).")
