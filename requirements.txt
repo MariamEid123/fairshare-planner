@@ -1,0 +1,7 @@
+# FairShare Planner uses only the Python standard library.
+# Python 3.8+ is required; Tkinter ships with CPython on Windows and macOS.
+# On Linux install it with: sudo apt install python3-tk
+#
+# No third-party packages are needed to run the app or the tests
+# (tests use unittest from the standard library):
+#   python -m unittest discover -v
