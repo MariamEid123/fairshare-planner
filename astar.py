@@ -51,6 +51,11 @@ def best_first_search(members: List[Member], tasks: List[Task],
     Best-First search.
     """
     open_tasks = [t for t in tasks if t.status != "done"]
+    # Dependencies on completed tasks are already satisfied, so treat done
+    # task names as assigned from the start. Without this, a pending task
+    # that depends on a done one can never become ready and the search
+    # wrongly reports "no valid assignment".
+    done_names = {t.name for t in tasks if t.status == "done"}
     tasks_by_name: Dict[str, Task] = {t.name: t for t in open_tasks}
     members_by_name: Dict[str, Member] = {m.name: m for m in members}
 
@@ -72,7 +77,7 @@ def best_first_search(members: List[Member], tasks: List[Task],
             continue  # stale heap entry; a cheaper path to this state exists
         expanded += 1
 
-        assigned_names = {t for t, _ in assignment}
+        assigned_names = done_names | {t for t, _ in assignment}
         if len(assignment) == len(open_tasks):
             elapsed = time.perf_counter() - t0
             return SearchResult(assignment, g, expanded, generated, elapsed)
