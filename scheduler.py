@@ -80,7 +80,7 @@ def replan(members: List[Member], tasks: List[Task],
     open_tasks = [t for t in tasks if t.status != "done"]
 
     remaining_members: List[Member] = [
-        Member(name=m.name, skills=dict(m.skills), weekly_hours=m.weekly_hours)
+        Member(name=m.name, skills=list(m.skills), weekly_hours=m.weekly_hours)
         for m in members
     ]
 
@@ -93,8 +93,7 @@ def replan(members: List[Member], tasks: List[Task],
             name=t.name,
             estimated_hours=t.estimated_hours,
             deadline_day=max(0.0, t.deadline_day - current_day),
-            required_skill_category=t.required_skill_category,
-            required_skill_level=t.required_skill_level,
+            required_skill=t.required_skill,
             dependencies=[d for d in t.dependencies if d not in done_names],
             status=t.status))
 
