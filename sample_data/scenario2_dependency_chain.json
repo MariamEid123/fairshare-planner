@@ -1,0 +1,64 @@
+{
+  "members": [
+    {
+      "name": "Mariam",
+      "skills": {
+        "design": 4,
+        "research": 3,
+        "writing": 3
+      },
+      "weekly_hours": 12
+    },
+    {
+      "name": "Sama",
+      "skills": {
+        "design": 2,
+        "research": 5,
+        "writing": 4
+      },
+      "weekly_hours": 12
+    },
+    {
+      "name": "Shahd",
+      "skills": {
+        "design": 3,
+        "research": 2,
+        "writing": 5
+      },
+      "weekly_hours": 12
+    }
+  ],
+  "tasks": [
+    {
+      "name": "Design Survey",
+      "estimated_hours": 5,
+      "deadline_day": 4,
+      "required_skill_category": "design",
+      "required_skill_level": 3,
+      "dependencies": [],
+      "status": "pending"
+    },
+    {
+      "name": "Collect Data",
+      "estimated_hours": 9,
+      "deadline_day": 9,
+      "required_skill_category": "research",
+      "required_skill_level": 4,
+      "dependencies": [
+        "Design Survey"
+      ],
+      "status": "pending"
+    },
+    {
+      "name": "Write Report",
+      "estimated_hours": 7,
+      "deadline_day": 14,
+      "required_skill_category": "writing",
+      "required_skill_level": 4,
+      "dependencies": [
+        "Collect Data"
+      ],
+      "status": "pending"
+    }
+  ]
+}
