@@ -1,4 +1,4 @@
-"""Data models for FairShare Planner.
+""Data models for FairShare Planner.
 
 A Member has skills (plain tags like "research" or "coding") and weekly
 available hours. A Task has estimated hours, a deadline (in project days),
@@ -73,8 +73,13 @@ class Member:
         """Average productive hours per project day."""
         return self.weekly_hours / DAYS_PER_WEEK
 
+    # Changed: Case insensitive
     def has_skill(self, skill: str) -> bool:
-        return skill in self.skills
+        target = skill.strip().casefold()
+        for member_skill in self.skills:
+            if member_skill.casefold() == target:
+                return True
+        return False
 
     def to_dict(self) -> dict:
         return {"name": self.name, "skills": list(self.skills),
