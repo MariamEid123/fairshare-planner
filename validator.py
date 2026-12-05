@@ -12,7 +12,7 @@ class ValidationError(ValueError):
 def validate_member(member: Member, existing_names: List[str] = None) -> None:
     if not member.name or not member.name.strip():
         raise ValidationError("Member name cannot be empty.")
-    if existing_names and member.name in existing_names:
+    if existing_names and member.name.strip().casefold() in [n.strip().casefold() for n in existing_names]: # Changed: Case insensitive and removed whitespaces
         raise ValidationError(f"A member named '{member.name}' already exists.")
     if member.weekly_hours <= 0:
         raise ValidationError(f"{member.name}: weekly hours must be positive.")
@@ -26,7 +26,7 @@ def validate_member(member: Member, existing_names: List[str] = None) -> None:
 def validate_task(task: Task, existing_names: List[str] = None) -> None:
     if not task.name or not task.name.strip():
         raise ValidationError("Task name cannot be empty.")
-    if existing_names and task.name in existing_names:
+    if existing_names and task.name.strip().casefold() in [n.strip().casefold() for n in existing_names]: # Change: Case insensitive
         raise ValidationError(f"A task named '{task.name}' already exists.")
     if task.estimated_hours <= 0:
         raise ValidationError(f"{task.name}: estimated hours must be positive.")
