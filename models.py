@@ -1,4 +1,4 @@
-""Data models for FairShare Planner.
+"""Data models for FairShare Planner.
 
 A Member has skills (plain tags like "research" or "coding") and weekly
 available hours. A Task has estimated hours, a deadline (in project days),
