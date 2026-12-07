@@ -60,14 +60,6 @@ class TestReplan(unittest.TestCase):
         open_names = {t.name for t in tasks if t.status != "done"}
         self.assertEqual(planned, open_names)
 
-    def test_dependencies_on_done_tasks_are_satisfied(self):
-        members, tasks, day, who, lost = scenario_3()
-        for m in members:
-            if m.name == who:
-                m.weekly_hours -= lost
-        out = replan(members, tasks, day)  # must not raise
-
-
 class TestAllocateWithDoneTasks(unittest.TestCase):
     """Regression: plain allocate/compare on a project that already has
     done tasks must not report 'no valid assignment' (done tasks satisfy

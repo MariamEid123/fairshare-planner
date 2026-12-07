@@ -17,14 +17,18 @@ class TestAStar(unittest.TestCase):
         self.assertEqual(len(assigned), len(set(assigned)))
         self.assertEqual(set(assigned), {t.name for t in self.tasks})
 
-    def test_dependencies_finish_before_dependents(self):
+    def test_dependencies_finish_before_dependents_start(self):
         result = astar(self.members, self.tasks)
         tbn = {t.name: t for t in self.tasks}
         mbn = {m.name: m for m in self.members}
         finishes = schedule(result.plan, tbn, mbn)
-        for t in self.tasks:
-            for dep in t.dependencies:
-                self.assertLessEqual(finishes[dep], finishes[t.name])
+        assigned_members = dict(result.plan)
+        for task in self.tasks:
+            member = mbn[assigned_members[task.name]]
+            duration = task.estimated_hours / member.daily_hours
+            start = finishes[task.name] - duration
+            for dependency in task.dependencies:
+                self.assertLessEqual(finishes[dependency], start + 1e-9)
 
     def test_optimal_for_scenario_2_chain(self):
         members, tasks = scenario_2()
@@ -33,7 +37,7 @@ class TestAStar(unittest.TestCase):
         # deadlines, so the optimal cost is 0.
         self.assertAlmostEqual(result.cost, 0.0)
 
-    def test_astar_never_worse_than_greedy(self):
+    def test_astar_cost_not_higher_in_scenario_1(self):
         comp = compare(self.members, self.tasks)
         self.assertLessEqual(comp["astar"]["cost"],
                              comp["greedy"]["cost"] + 1e-9)
