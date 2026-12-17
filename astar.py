@@ -3,8 +3,7 @@ import itertools
 import time
 from typing import List, Optional
 
-from cost_function import (BoundContext, g_components, g_cost, h_cost,
-                           h_strong)
+from cost_function import (BoundContext, g_components, g_cost,h_strong)
 from models import Member, Task
 
 # Rafiq: plain A* can take forever on big projects (the proposal says up to 5
@@ -58,9 +57,8 @@ def best_first_search(members: List[Member], tasks: List[Task],
     tasks_by_name = {t.name: t for t in open_tasks}
     members_by_name = {m.name: m for m in members}
 
-    # Only A* uses the strong heuristic; Greedy keeps the original
-    # mismatch-only estimate so the baseline stays a fair "short-sighted" one.
-    ctx = BoundContext(open_tasks, members, done_names) # removed: if use_g else None
+    # Both A* and Greedy use h_strong so they are compared on the same heuristic.
+    ctx = BoundContext(open_tasks, members, done_names)
 
     counter = itertools.count()
     frontier = [(0.0, 0, next(counter), 0.0, ())]
@@ -92,9 +90,6 @@ def best_first_search(members: List[Member], tasks: List[Task],
         ready = [t for t in unassigned if all(d in assigned for d in t.dependencies)]
 
         for task in ready:
-            ## REMOVE !
-            #if not use_g: # of no use
-            #    greedy_h = h_cost([t for t in unassigned if t is not task], members)
             for member in members:
                 new_assignment = assignment + ((task.name, member.name),)
                 new_g, finishes, overload_sq = g_components(
@@ -107,8 +102,8 @@ def best_first_search(members: List[Member], tasks: List[Task],
                 # (see tests/test_optimality.py).
                 if new_g < best_g.get(key, float("inf")):
                     best_g[key] = new_g
+                    h = h_strong(finishes, overload_sq, ctx)
                     if use_g:
-                        h = h_strong(finishes, overload_sq, ctx)
                         # Rafiq: we already know one full plan that costs U. If
                         # g + h for this state is above U, it can't beat that plan,
                         # so don't even queue it. The best plan always has
@@ -123,7 +118,6 @@ def best_first_search(members: List[Member], tasks: List[Task],
                         priority = (new_g + weight * h, -len(new_assignment),
                                     next(counter))
                     else:
-                        h = h_strong(finishes,overload_sq,ctx)
                         priority = (h, -len(new_assignment), next(counter))
                     heapq.heappush(frontier, priority + (new_g, new_assignment))
                     generated += 1

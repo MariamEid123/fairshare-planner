@@ -46,6 +46,8 @@ TASK_TEMPLATES = (
 )
 CUSTOM_TASK = "Custom Task"
 TASK_SKILLS = (
+    "Writing",
+    "Design",
     "Programming",
     "Python",
     "GUI Development",
@@ -579,10 +581,11 @@ class App(tk.Tk):
         self.page_buttons = {}
         for page in ("Dashboard", "Team Members", "Task Management",
                      "Project Plan", "Optimization Results"):
-            button = tk.Button(
-                self.sidebar, text=page, anchor="w", relief="flat",
-                borderwidth=0, padx=18, pady=11, cursor="hand2",
-                font=("Segoe UI", 10), command=lambda name=page: self.show_page(name))
+            button = tk.Label(
+                self.sidebar, text=page, anchor="w", padx=18, pady=11,
+                cursor="hand2", font=("Segoe UI", 10))
+            button.bind("<Button-1>",
+                        lambda _event, name=page: self.show_page(name))
             button.pack(fill="x", padx=10, pady=2)
             self.page_buttons[page] = button
 
@@ -607,9 +610,7 @@ class App(tk.Tk):
             selected = page_name == name
             button.configure(
                 bg="#3448A5" if selected else "#202B58",
-                fg="#FFFFFF" if selected else "#D7DCF2",
-                activebackground="#3448A5" if selected else "#29345F",
-                activeforeground="#FFFFFF")
+                fg="#FFFFFF" if selected else "#D7DCF2")
 
     def _page_heading(self, parent, title, subtitle):
         heading = ttk.Frame(parent)
@@ -1333,6 +1334,7 @@ class App(tk.Tk):
         self.invalidate_displayed_plan()
         self.refresh_members()
         self.refresh_tasks()
+        self.clear_entry_member()
         self.status.set(f"{target} loaded. Your edits to each scenario are retained.")
 
     def open_file(self):

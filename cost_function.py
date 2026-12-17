@@ -88,11 +88,7 @@ def g_cost(assignment: Assignment,
 
 
 def h_cost(unassigned: List[Task], members: List[Member]) -> float:
-    """Original heuristic: cheapest possible skill mismatch per task.
-
-    Still used by Greedy Best-First (the baseline must stay "short-sighted"
-    for the A* vs Greedy comparison to mean something).
-    """
+    """Original mismatch-only baseline heuristic (superseded by h_strong)."""
     total = 0
 
     for task in unassigned:
