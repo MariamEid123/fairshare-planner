@@ -1,0 +1,104 @@
+{
+  "members": [
+    {
+      "name": "Mariam",
+      "skills": [
+        "Research",
+        "Programming"
+      ],
+      "weekly_hours": 14.0
+    },
+    {
+      "name": "Sama",
+      "skills": [
+        "Research",
+        "Writing"
+      ],
+      "weekly_hours": 14.0
+    },
+    {
+      "name": "Shahd",
+      "skills": [
+        "Writing",
+        "Programming"
+      ],
+      "weekly_hours": 14.0
+    }
+  ],
+  "tasks": [
+    {
+      "name": "Research Related Work",
+      "estimated_hours": 8,
+      "deadline_day": 7,
+      "required_skill": "Research",
+      "required_skills": [
+        "Research"
+      ],
+      "dependencies": [],
+      "status": "pending"
+    },
+    {
+      "name": "Analyse the Results",
+      "estimated_hours": 5,
+      "deadline_day": 11,
+      "required_skill": "Research",
+      "required_skills": [
+        "Research"
+      ],
+      "dependencies": [
+        "Research Related Work"
+      ],
+      "status": "pending"
+    },
+    {
+      "name": "Write the Report",
+      "estimated_hours": 4,
+      "deadline_day": 15,
+      "required_skill": "Writing",
+      "required_skills": [
+        "Writing"
+      ],
+      "dependencies": [
+        "Analyse the Results"
+      ],
+      "status": "pending"
+    },
+    {
+      "name": "Implement the Algorithm",
+      "estimated_hours": 6,
+      "deadline_day": 6,
+      "required_skill": "Programming",
+      "required_skills": [
+        "Programming"
+      ],
+      "dependencies": [],
+      "status": "pending"
+    },
+    {
+      "name": "Test the Program",
+      "estimated_hours": 5,
+      "deadline_day": 9,
+      "required_skill": "Programming",
+      "required_skills": [
+        "Programming"
+      ],
+      "dependencies": [
+        "Implement the Algorithm"
+      ],
+      "status": "pending"
+    },
+    {
+      "name": "Prepare the Demo Slides",
+      "estimated_hours": 8,
+      "deadline_day": 18,
+      "required_skill": "Writing",
+      "required_skills": [
+        "Writing"
+      ],
+      "dependencies": [
+        "Write the Report"
+      ],
+      "status": "pending"
+    }
+  ]
+}
