@@ -1,0 +1,139 @@
+{
+  "members": [
+    {
+      "name": "Ali",
+      "skills": ["Research", "Writing"],
+      "weekly_hours": 14.0
+    },
+    {
+      "name": "Adam",
+      "skills": ["Programming", "Algorithm Design"],
+      "weekly_hours": 14.0
+    },
+    {
+      "name": "Ahmed",
+      "skills": ["Design", "GUI Development"],
+      "weekly_hours": 14.0
+    },
+    {
+      "name": "Omar",
+      "skills": ["Testing", "Documentation"],
+      "weekly_hours": 14.0
+    },
+    {
+      "name": "Karim",
+      "skills": ["Programming", "Research"],
+      "weekly_hours": 14.0
+    }
+  ],
+  "tasks": [
+    {
+      "name": "Requirements Analysis",
+      "estimated_hours": 5,
+      "deadline_day": 4,
+      "required_skill": "Research",
+      "required_skills": ["Research"],
+      "dependencies": [],
+      "status": "pending"
+    },
+    {
+      "name": "UI/UX Wireframes",
+      "estimated_hours": 5,
+      "deadline_day": 5,
+      "required_skill": "Design",
+      "required_skills": ["Design"],
+      "dependencies": ["Requirements Analysis"],
+      "status": "pending"
+    },
+    {
+      "name": "Data Models",
+      "estimated_hours": 6,
+      "deadline_day": 6,
+      "required_skill": "Programming",
+      "required_skills": ["Programming"],
+      "dependencies": ["Requirements Analysis"],
+      "status": "pending"
+    },
+    {
+      "name": "Cost Function",
+      "estimated_hours": 6,
+      "deadline_day": 8,
+      "required_skill": "Algorithm Design",
+      "required_skills": ["Algorithm Design"],
+      "dependencies": ["Data Models"],
+      "status": "pending"
+    },
+    {
+      "name": "A* Search Module",
+      "estimated_hours": 7,
+      "deadline_day": 10,
+      "required_skill": "Algorithm Design",
+      "required_skills": ["Algorithm Design"],
+      "dependencies": ["Cost Function"],
+      "status": "pending"
+    },
+    {
+      "name": "Greedy Baseline",
+      "estimated_hours": 4,
+      "deadline_day": 11,
+      "required_skill": "Programming",
+      "required_skills": ["Programming"],
+      "dependencies": ["Cost Function"],
+      "status": "pending"
+    },
+    {
+      "name": "Input Validator",
+      "estimated_hours": 5,
+      "deadline_day": 9,
+      "required_skill": "Programming",
+      "required_skills": ["Programming"],
+      "dependencies": ["Data Models"],
+      "status": "pending"
+    },
+    {
+      "name": "Tkinter GUI",
+      "estimated_hours": 8,
+      "deadline_day": 13,
+      "required_skill": "GUI Development",
+      "required_skills": ["GUI Development"],
+      "dependencies": ["UI/UX Wireframes", "Data Models"],
+      "status": "pending"
+    },
+    {
+      "name": "Unit Testing",
+      "estimated_hours": 6,
+      "deadline_day": 14,
+      "required_skill": "Testing",
+      "required_skills": ["Testing"],
+      "dependencies": ["A* Search Module", "Input Validator"],
+      "status": "pending"
+    },
+    {
+      "name": "Benchmark Analysis",
+      "estimated_hours": 6,
+      "deadline_day": 15,
+      "required_skill": "Research",
+      "required_skills": ["Research"],
+      "dependencies": ["A* Search Module", "Greedy Baseline"],
+      "status": "pending"
+    },
+    {
+      "name": "Final Report",
+      "estimated_hours": 7,
+      "deadline_day": 18,
+      "required_skill": "Writing",
+      "required_skills": ["Writing"],
+      "dependencies": ["Benchmark Analysis", "Unit Testing"],
+      "status": "pending"
+    },
+    {
+      "name": "Presentation Slides",
+      "estimated_hours": 5,
+      "deadline_day": 19,
+      "required_skill": "Documentation",
+      "required_skills": ["Documentation"],
+      "dependencies": ["Final Report", "Tkinter GUI"],
+      "status": "pending"
+    }
+  ]
+}
