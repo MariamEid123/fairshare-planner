@@ -1,11 +1,3 @@
-"""Data models for FairShare Planner.
-
-A Member has skills (plain tags like "research" or "coding") and weekly
-available hours. A Task has estimated hours, a deadline (in project days),
-required skills (plain tags), dependencies (names of tasks that must be
-scheduled before it), and a status.
-"""
-
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import List
@@ -14,8 +6,6 @@ DAYS_PER_WEEK = 7.0
 
 TASK_STATUSES = ("pending", "in_progress", "done")
 
-# Skill names suggested in the GUI dropdowns (free-text skills are still
-# accepted by the validator and in JSON files).
 SKILL_CATEGORIES = ("coding", "research", "writing", "design",
                     "presentation", "testing")
 
@@ -36,12 +26,7 @@ def format_day_full(day: float) -> str:
 
 
 def _clean_skills(raw) -> List[str]:
-    """Normalise skills from any older format into a list of plain names.
 
-    Accepts a list of names, a dict {name: level} (old levelled format -
-    the level is dropped), or a comma-separated string whose items may
-    carry a legacy ":level" suffix ("research:4" -> "research").
-    """
     if raw is None:
         return []
     if isinstance(raw, dict):

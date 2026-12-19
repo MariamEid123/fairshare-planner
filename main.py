@@ -1,6 +1,5 @@
 import sys
 def run_cli() -> None:
-    """Headless walkthrough of the three scenarios (also used for demos)."""
     from data_manager import scenario_1, scenario_2, scenario_3
     from models import format_day_full
     from scheduler import allocate, compare, fairness, replan

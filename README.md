@@ -1,4 +1,4 @@
-# FairShare Planner — Phase 3 (AIE111)
+# FairShare Planner — Phase 2 Submission (AIE111)
 
 **Alamein International University** — Faculty of Computer Science & Engineering
 **Course:** Artificial Intelligence (AIE111)
@@ -36,7 +36,7 @@ FairShare Planner divides group project tasks fairly among team members based on
 - `greedy.py` — Greedy Best-First Search baseline
 - `scheduler.py` — Allocation, A\* vs. Greedy comparison, fairness metrics, and `replan()`
 - `validator.py` — Input validation and DFS dependency cycle detection
-- `sample_data/` — Sample JSON files (`scenario1_team_of_3.json`, `scenario2_dependency_chain.json`, `scenario3_replan_day5.json`, `difficult1_overloaded_team.json`, `difficult2_large_team_5x12.json`, `invalid_cycle_test.json`)
+- `sample_data/` — Sample JSON files (`scenario1_team_of_3.json`, `scenario2_dependency_chain.json`, `scenario3_replan_day5.json`)
 
 ### Requirements
 - Python 3.8+ (uses basic Python standard library modules and built-in Tkinter only; no external libraries or `pip` installs required).
@@ -51,7 +51,7 @@ FairShare Planner divides group project tasks fairly among team members based on
 
     python main.py --cli
 
-*(On Windows, you can also use `py -3 main.py` or `py -3 main.py --cli`. To test the difficult or invalid JSON files in the GUI, click **Open file** in the top bar and select a file from `sample_data/`.)*
+*(On Windows, you can also use `py -3 main.py` or `py -3 main.py --cli`.)*
 
 ## 3. Test Results
 
@@ -84,26 +84,23 @@ FairShare Planner divides group project tasks fairly among team members based on
   - Remaining 4 open tasks reassigned (`Prepare the Demo Slides` moved from Sama to Shahd); all remaining deadlines met.
   - Re-plan cost `g = 0.0` | 5 states expanded | ~0.001 s
 
-### Difficult Case 1 — Overloaded Team & Tight Deadlines (3 members, 6 tasks, 42h vs. 30h capacity)
-- **Setup:** 3 members (Ali, Adam, Ahmed) with 10h/week each (30h total capacity) assigned 6 interdependent tasks totaling 42h with tight deadlines (`sample_data/difficult1_overloaded_team.json`).
-- **A\* Result:** Exact optimal cost `g = 140.5` (0 mismatches, 6.5d late, overload^2 = 54.0) | 94 states expanded | `0.002 s`
-  - Loads: Ali 15h, Adam 15h, Ahmed 12h (`stdev = 1.41`) — overload is spread evenly across the team.
-- **Greedy Comparison:** Cost `g = 875.5` (4 mismatches, 19.1d late, overload^2 = 370.0) | 7 states expanded | `<0.001 s`
-  - Loads: Ali 29h, Adam 13h, Ahmed 0h (`stdev = 11.86`) | Optimality gap = `735.0`
-
-### Difficult Case 2 — Large Project Scalability (5 members, 12 tasks, 70h)
-- **Setup:** 5-member team (Ali, Adam, Ahmed, Omar, Karim — 14h/week each) with 12 interdependent project tasks totaling 70h across 7 skills (`sample_data/difficult2_large_team_5x12.json`).
-- **A\* Result:** Exact optimal cost `g = 50.0` (1 mismatch, 6.0d late, overload^2 = 5.0) | 2,848 states expanded | `0.207 s`
-  - Loads: Ali 13h, Adam 13h, Ahmed 13h, Omar 16h, Karim 15h (`stdev = 1.26`) — balanced optimal plan found in 0.21 seconds thanks to `h_strong` and `best_g` pruning.
-- **Greedy Comparison:** Cost `g = 1607.5` (8 mismatches, 7.5d late, overload^2 = 745.0) | 13 states expanded | `0.001 s`
-  - Loads: Ali 41h, Adam 18h, Ahmed 11h, Omar 0h, Karim 0h (`stdev = 15.14`) | Optimality gap = `1557.5`
-
 ### Invalid / No-Solution Case A — Circular Dependency
-- **Input:** `Task A` depends on `Task B`, and `Task B` depends on `Task A` (`sample_data/invalid_cycle_test.json` via **Open file** or backend validation).
+- **Input:** `Task A` depends on `Task B`, and `Task B` depends on `Task A`.
 - **Result:** Caught before search by `_check_cycles()`:
-  `ValidationError: Dependency cycle detected: Task A -> Task B -> Task A.` (Manual GUI editing also proactively prevents cyclic dependencies.)
+  `ValidationError: Dependency cycle detected: Task A -> Task B -> Task A.`
 
 ### Invalid Case B — Invalid Numeric Input
 - **Input:** Team member `"Ali"` entered with `-5` weekly hours.
 - **Result:** Rejected cleanly without crashing:
   `ValidationError: Ali: weekly hours must be positive.`
+
+## 4. Brief Progress Update
+
+### Completed (Steps 1–7 of Phase 1 Plan)
+- **Step 1 (Data model):** Implemented in `models.py` with JSON save/load in `data_manager.py`.
+- **Step 2 (States & actions):** Implemented dependency-ready task generation and full input/cycle validation in `validator.py`.
+- **Step 3 (Cost & heuristic):** Implemented `g`-cost and upgraded the baseline heuristic (`h_cost`) to a stronger admissible heuristic (`h_strong`) in `cost_function.py`.
+- **Step 4 (Search):** Implemented A\* (with weighted A\* and greedy-dive fallbacks) in `astar.py` and Greedy Best-First Search in `greedy.py`.
+- **Step 5 (Re-planning):** Implemented in `scheduler.py`, freezing completed tasks and keeping partial `hours_done` progress.
+- **Step 6 (Interface & testing):** Built the CLI scenario runner (`--cli`) and tested all three scenarios plus invalid/no-solution cases.
+- **Step 7 (Bonus GUI):** Built the Tkinter desktop interface in `gui.py` (Dashboard, Team Members, Task Management, Project Plan, Optimization Results, algorithm comparison, and Re-plan button).

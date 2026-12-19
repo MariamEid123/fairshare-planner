@@ -6,14 +6,6 @@ from typing import List, Optional
 from cost_function import (BoundContext, g_components, g_cost,h_strong)
 from models import Member, Task
 
-# Rafiq: plain A* can take forever on big projects (the proposal says up to 5
-# members and 20 tasks), so astar() now tries these in order and gives up on
-# each one after a few seconds:
-#   1. normal A*          -> the best plan, guaranteed
-#   2. weighted A*, w=1.5 -> costs at most 1.5x the best plan
-#   3. weighted A*, w=3   -> costs at most 3x the best plan
-#   4. greedy_dive()      -> quick plan, no guarantee
-# The limits also stop it from eating all the RAM, which used to crash it.
 EXACT_TIME_LIMIT = 10.0
 APPROX_STAGES = ((1.5, 5.0), (3.0, 5.0))      # (weight, seconds)
 GREEDY_TIME_LIMIT = 5.0
@@ -25,9 +17,7 @@ class SearchLimitReached(Exception):
 
 
 class SearchResult:
-    # Rafiq: fixed the odd 5-space indentation and added optimal / bound / note,
-    # so the GUI can say when a plan is only approximate instead of calling
-    # every plan "the best".
+
     def __init__(self, plan, cost, expanded, generated, elapsed,
                  optimal=True, bound=1.0, note=""):
         self.plan = plan
@@ -50,8 +40,7 @@ def best_first_search(members: List[Member], tasks: List[Task],
                       time_limit: Optional[float] = None,
                       max_expansions: Optional[int] = None,
                       upper_bound: Optional[float] = None) -> SearchResult:
-    # Rafiq: this used to say list[Member], which crashes on Python 3.8 (the
-    # README says 3.8 is fine), so I switched to typing.List.
+
     open_tasks = [t for t in tasks if t.status != "done"]
     done_names = {t.name for t in tasks if t.status == "done"}
     tasks_by_name = {t.name: t for t in open_tasks}
