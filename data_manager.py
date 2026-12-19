@@ -1,27 +1,46 @@
-"""JSON save/load and the three built-in sample scenarios."""
-
-import json
-import os
-from typing import List, Tuple
+import json # data to text 
+import os# to folders 
+from typing import List, Tuple 
 
 from models import Member, Task
 
-SCENARIO_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                            "sample_data")
+SCENARIO_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),"sample_data") # to folder with sample data path
+                            
+def save_project(path, members, tasks):
+
+    member_data = [] 
+    for m in members:
+        member_data.append(m.to_dict()) # convert member objects to dictionaries for JSON serialization
+
+    task_data = []
+    for t in tasks:
+        task_data.append(t.to_dict())
+
+    data = {
+        "members": member_data,
+        "tasks": task_data
+    }
+
+    file = open(path, "w", encoding="utf-8") #open the file 
+    json.dump(data, file, indent=2) 
+    file.close()
 
 
-def save_project(path: str, members: List[Member], tasks: List[Task]) -> None:
-    data = {"members": [m.to_dict() for m in members],
-            "tasks": [t.to_dict() for t in tasks]}
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2)
+def load_project(path):
 
-
-def load_project(path: str) -> Tuple[List[Member], List[Task]]:
     with open(path, "r", encoding="utf-8") as f:
         data = json.load(f)
-    members = [Member.from_dict(d) for d in data.get("members", [])]
-    tasks = [Task.from_dict(d) for d in data.get("tasks", [])]
+
+    members = []
+    for d in data["members"]:
+        member = Member.from_dict(d)
+        members.append(member)
+
+    tasks = []
+    for d in data["tasks"]:
+        task = Task.from_dict(d)
+        tasks.append(task)
+
     return members, tasks
 
 
@@ -37,15 +56,11 @@ def scenario_1() -> Tuple[List[Member], List[Task]]:
     ]
     tasks = [
         Task("Research Related Work", 8, 7, "Research"),
-        Task("Analyse the Results", 5, 11, "Research",
-             dependencies=["Research Related Work"]),
-        Task("Write the Report", 4, 15, "Writing",
-             dependencies=["Analyse the Results"]),
+        Task("Analyse the Results", 5, 11, "Research",dependencies=["Research Related Work"]),
+        Task("Write the Report", 4, 15, "Writing",dependencies=["Analyse the Results"]),
         Task("Implement the Algorithm", 6, 6, "Programming"),
-        Task("Test the Program", 5, 9, "Programming",
-             dependencies=["Implement the Algorithm"]),
-        Task("Prepare the Demo Slides", 8, 18, "Writing",
-             dependencies=["Write the Report"]),
+        Task("Test the Program", 5, 9, "Programming",dependencies=["Implement the Algorithm"]),
+        Task("Prepare the Demo Slides", 8, 18, "Writing",dependencies=["Write the Report"]),
     ]
     return members, tasks
 
@@ -68,12 +83,7 @@ def scenario_2() -> Tuple[List[Member], List[Task]]:
     return members, tasks
 
 def scenario_3() -> Tuple[List[Member], List[Task], float, str, float]:
-    """Scenario 3: day-5 re-planning after Sama loses 6 weekly hours.
-
-    Returns (members, tasks, current_day, member_losing_hours, hours_lost).
-    Two short tasks are already done and frozen; Sama's capacity drops from
-    14 to 8 and the remaining work is re-planned from day 5.
-    """
+    """Scenario 3: re-planning at day 5; Sama loses 6 weekly hours."""
     members, tasks = scenario_1()
     by_name = {t.name: t for t in tasks}
     by_name["Research Related Work"].status = "done"
@@ -81,7 +91,7 @@ def scenario_3() -> Tuple[List[Member], List[Task], float, str, float]:
     return members, tasks, 5.0, "Sama", 6.0
 
 
-def write_sample_files(directory: str = SCENARIO_DIR) -> None:
+def write_sample_files(directory: str = SCENARIO_DIR):
     """Write the three scenarios as loadable JSON files."""
     os.makedirs(directory, exist_ok=True)
     m1, t1 = scenario_1()
@@ -89,8 +99,6 @@ def write_sample_files(directory: str = SCENARIO_DIR) -> None:
     m2, t2 = scenario_2()
     save_project(os.path.join(directory, "scenario2_dependency_chain.json"), m2, t2)
     m3, t3, day, who, lost = scenario_3()
-    # Rafiq: the scenario says this member lost hours, but the file still had
-    # the full 14, so apply it before saving.
     for m in m3:
         if m.name == who:
             m.weekly_hours -= lost
