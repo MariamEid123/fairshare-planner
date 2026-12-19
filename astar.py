@@ -5,14 +5,11 @@ from typing import List, Optional
 
 from cost_function import BoundContext, g_components, g_cost, h_strong
 from models import Member, Task
-
-
 # ============================================================================
 # 1) الثوابت / The constants
 # ============================================================================
 EXACT_TIME_LIMIT = 10.0
 GREEDY_TIME_LIMIT = 5.0
-# رقم كبير جداً معناه "لسه مش عارفين التكلفة". بنستخدمه كقيمة مبدئية.
 INFINITY = float("inf")
 class SearchLimitReached(Exception):
     pass
@@ -31,7 +28,7 @@ class SearchResult:
     def __repr__(self):
         return (f"SearchResult(cost={self.cost:.2f}, expanded={self.expanded},generated={self.generated}, elapsed={self.elapsed:.3f}s,optimal={self.optimal})")
 # ============================================================================
-# 2) دوال صغيرة بتجهز البيانات / Small helpers that prepare the data
+# 2)Small helpers that prepare the data
 # ============================================================================
 
 def split_open_and_done(tasks: List[Task]):
@@ -66,51 +63,49 @@ def best_first_search(members: List[Member], tasks: List[Task],
                       time_limit: Optional[float] = None,
                       upper_bound: Optional[float] = None) -> SearchResult:
     # Split open tasks from finished ones, and build the lookups we need.
-    open_tasks, done_names = split_open_and_done(tasks)
+    open_tasks, done_names = split_open_and_done(tasks)#call method from helper methods
     tasks_by_name = make_task_lookup(open_tasks)
     members_by_name = make_member_lookup(members)
     ctx = BoundContext(open_tasks, members, done_names)
-    counter = itertools.count()
+    counter = itertools.count()#always increasing counter to break ties in the heapq
+
     frontier = [(0.0, 0, next(counter), 0.0, ())]#empty plan 
+
     best_g = {}
     best_g[frozenset()] = 0.0
 
     expanded = 0
-    generated = 1
-    start = time.perf_counter()
+    generated = 1#in frontier
+    start = time.perf_counter()#current time 
     if time_limit:
         deadline = start + time_limit
     else:
         deadline = None
-    # The main loop: as long as there are states waiting, keep going.
+        
     while len(frontier) > 0:
         entry = heapq.heappop(frontier)
-        g = entry[3]                # [3] = التكلفة الفعلية / the real cost
-        assignment = entry[4]       # [4] = الخطة نفسها / the plan itself
+        g = entry[3]                # [3] = the real cost
+        assignment = entry[4]       # [4] the plan itself
         state_key = frozenset(assignment)
         if state_key in best_g:
             best_known = best_g[state_key]
-        else:
+        else:   
             best_known = INFINITY
         if g > best_known:
             continue
         expanded += 1
         if len(assignment) == len(open_tasks):
             # No task is left, so we stop here.
-            return SearchResult(
-                assignment, g, expanded, generated, time.perf_counter() - start,
-                # دقيق بس لو A* عادي (مش Greedy).
-                # Exact only for plain A* (not Greedy).
-                optimal=use_g)
+            return SearchResult(assignment, g, expanded, generated, time.perf_counter() - start,optimal=use_g)
+        
         if deadline and expanded % 128 == 0 and time.perf_counter() > deadline:
             raise SearchLimitReached()
+        
         assigned = set()
         for name in done_names:
             assigned.add(name)
         for pair in assignment:
-            assigned.add(pair[0])       # pair[0] = اسم التاسك / task name
-
-        # unassigned: التاسكات اللي لسه ما اتوزعتش.
+            assigned.add(pair[0])#pair = member, task 
         # unassigned: tasks that have not been assigned yet.
         unassigned = []
         for task in open_tasks:
@@ -138,14 +133,10 @@ def best_first_search(members: List[Member], tasks: List[Task],
                 # g_components بترجع 3 قيم. بناخدهم بالرقم مع توضيح كل واحد.
                 # g_components returns 3 values. We take them by index and say
                 # what each one is.
-                components = g_components(new_assignment, tasks_by_name,
-                                          members_by_name)
-                # [0] = التكلفة الكلية للخطة الجديدة / total cost of the new plan
-                new_g = components[0]
-                # [1] = يوم انتهاء كل تاسك / the finish day of every task
-                finishes = components[1]
-                # [2] = مجموع مربعات الساعات الزيادة / sum of squared overload
-                overload_sq = components[2]
+                components = g_components(new_assignment, tasks_by_name,members_by_name)
+                new_g = components[0]#cost of new plan 
+                finishes = components[1]#day finished 
+                overload_sq = components[2]#sum of squares of extra hours to make a bid diffrence 
 
                 key = frozenset(new_assignment)
                 if key in best_g:
@@ -169,21 +160,16 @@ def best_first_search(members: List[Member], tasks: List[Task],
                                     -len(new_assignment),
                                     next(counter))
                     else:
-                        # Greedy: بيمشي ورا التقدير h بس، من غير التكلفة.
-                        # Greedy: follows the estimate h alone, without the cost.
                         priority = (h, -len(new_assignment), next(counter))
 
-                    heapq.heappush(frontier,
-                                   priority + (new_g, new_assignment))
+                    heapq.heappush(frontier,priority + (new_g, new_assignment))
                     generated += 1
-
-    # الـ frontier فضيت من غير ما نلاقي خطة كاملة.
     # The frontier emptied without finding a complete plan.
     raise RuntimeError("No valid assignment exists (check dependencies for cycles).")
 
 
 # ============================================================================
-# 4) الخطة السريعة الاحتياطية / The fast fallback plan
+# 4) The fast fallback plan
 # ============================================================================
 
 def greedy_dive(members: List[Member], tasks: List[Task]) -> SearchResult:
@@ -195,16 +181,11 @@ def greedy_dive(members: List[Member], tasks: List[Task]) -> SearchResult:
     assignment = ()
     remaining = list(open_tasks)
     while len(remaining) > 0:
-
-        # assigned: كل الأسماء اللي اتقرر مصيرها لحد دلوقتي.
-        # assigned: every name settled so far.
         assigned = set()
         for name in done_names:
             assigned.add(name)
         for pair in assignment:
-            assigned.add(pair[0])       # pair[0] = اسم التاسك / task name
-
-        # ready: التاسكات اللي كل متطلباتها اتقررت.
+            assigned.add(pair[0])# task name
         # ready: tasks whose dependencies are all settled.
         ready = []
         for task in remaining:
@@ -215,8 +196,6 @@ def greedy_dive(members: List[Member], tasks: List[Task]) -> SearchResult:
                     break
             if all_deps_ready:
                 ready.append(task)
-
-        # لو مفيش ولا تاسك جاهز وفيه شغل لسه، يبقى المتطلبات بترجع لبعضها.
         # If nothing is ready while work is left, the dependencies loop.
         if len(ready) == 0:
             raise RuntimeError( "No valid assignment exists (check dependencies for cycles).")
@@ -246,12 +225,9 @@ def greedy_dive(members: List[Member], tasks: List[Task]) -> SearchResult:
     return SearchResult(
         assignment, cost, len(open_tasks), len(open_tasks) * len(members),
         time.perf_counter() - start, optimal=False,
-        note="Too many open tasks for a guaranteed search - this plan is a quick "
-             "estimate (earliest deadline first) and may not be the cheapest.")
-
-
+        note="Too many open tasks for a guaranteed search - this plan is a quick estimate (earliest deadline first) and may not be the cheapest.")
 # ============================================================================
-# 5) الدالة اللي بتستخدمها باقي الملفات / The function the rest of the app uses
+# 5) The function the rest of the app uses
 # ============================================================================
 
 def astar(members: List[Member], tasks: List[Task]) -> SearchResult:

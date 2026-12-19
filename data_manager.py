@@ -10,7 +10,7 @@ def save_project(path, members, tasks):
 
     member_data = [] 
     for m in members:
-        member_data.append(m.to_dict()) # convert member objects to dictionaries for JSON serialization
+        member_data.append(m.to_dict())
 
     task_data = []
     for t in tasks:
