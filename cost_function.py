@@ -7,18 +7,10 @@ W_LATENESS = 5.0
 W_OVERLOAD = 2.0
 
 Assignment = Tuple[Tuple[str, str], ...]
-
-# Rafiq (note): the overload penalty compares a member's TOTAL hours with their
-# WEEKLY hours, even if the project lasts several weeks. I left it like this on
-# purpose because the proposal's examples work the same way (36 h of work vs
-# 14 h per member). It is a bit strict for long projects.
-
-
 def skill_mismatch(member: Member, task: Task) -> int:
     if all(member.has_skill(skill) for skill in task.required_skills):
         return 0
     return 1
-
 
 def schedule(assignment: Assignment,
              tasks_by_name: Dict[str, Task],
@@ -38,8 +30,7 @@ def schedule(assignment: Assignment,
             if dep in finishes:
                 start = max(start, finishes[dep])
 
-        # Rafiq: use the hours that are still left. Before, a half-done task was
-        # scheduled as if none of it was done.
+    
         finish = start + task.remaining_hours / member.daily_hours
 
         finishes[task_name] = finish
@@ -51,11 +42,6 @@ def schedule(assignment: Assignment,
 def g_components(assignment: Assignment,
                  tasks_by_name: Dict[str, Task],
                  members_by_name: Dict[str, Member]):
-    """Return (g, finishes, overload_squares) for a (partial) assignment.
-
-    Rafiq: the search needs the finish days and the overload for the new
-    heuristic, so I return them here instead of building the schedule twice.
-    """
     finishes = schedule(assignment, tasks_by_name, members_by_name)
 
     mismatch_total = 0
@@ -96,26 +82,6 @@ def h_cost(unassigned: List[Task], members: List[Member]) -> float:
         total += best_cost
 
     return W_MISMATCH * total
-
-
-# ---------------------------------------------------------------------------
-# Rafiq: a stronger heuristic for A*.
-#
-# The old h_cost only looks at skill mismatch. When everyone has the skills, h
-# is 0 and A* turns into a blind search: a random project with 4 members and 10
-# tasks took about 70 s, and 5 members with 12 tasks ran out of memory. That is
-# far from the "5 members, 20 tasks" in the proposal.
-#
-# h_strong adds two more estimates of the cost that is still to come. Each one
-# can only guess too LOW (never too high), so h stays admissible and A* still
-# finds the best plan:
-#   * mismatch - cheapest mismatch for every unassigned task (like before)
-#   * lateness - a task can't finish before its prerequisites are done plus its
-#                remaining hours done by the FASTEST member
-#   * overload - if all the open work is more than the team's weekly hours,
-#                the extra hours E have to be split between n members, and
-#                the sum of (extra_i)^2 is at least E^2 / n
-# ---------------------------------------------------------------------------
 class BoundContext:
     """Per-project constants used by h_strong (computed once per search)."""
 
@@ -208,12 +174,7 @@ def cost_breakdown(assignment: Assignment,
         extra_hours = max(0, hours - members_by_name[name].weekly_hours)
         overload_total += extra_hours ** 2
 
-    return {
-        "rows": rows,
-        "mismatch_total": mismatch_total,
-        "lateness_total": round(lateness_total, 2),
-        "overload_total": round(overload_total, 2),
-        "hours_per_member": {
+    return { "rows": rows,"mismatch_total": mismatch_total,"lateness_total": round(lateness_total, 2),"overload_total": round(overload_total, 2),"hours_per_member": {
             name: round(hours, 2)
             for name, hours in hours_per_member.items()
         },

@@ -8,10 +8,9 @@ from datetime import date
 from tkinter import filedialog, messagebox, ttk
 
 from cost_function import cost_breakdown
-from data_manager import (load_project, save_project, scenario_1, scenario_2,
-                          scenario_3)
+from data_manager import load_project, save_project, scenario_1, scenario_2
 from models import Member, Task, TASK_STATUSES, PROJECT_START, format_day
-from scheduler import allocate, compare, fairness, replan
+from scheduler import allocate, compare, fairness
 from validator import (ValidationError, validate_member, validate_project,
                        validate_dependencies, validate_task)
 
@@ -474,7 +473,7 @@ class App(tk.Tk):
         self.status = tk.StringVar(value="Ready")
         self.project_states = {
             "Scenario 1": self._make_project_state(
-                self.members, self.tasks, None, "5", "Scenario 1")
+                self.members, self.tasks, None, "Scenario 1")
         }
 
         self._configure_styles()
@@ -558,7 +557,7 @@ class App(tk.Tk):
 
         self.scenario_combo = ttk.Combobox(
             header, state="readonly", width=17,
-            values=("Scenario 1", "Scenario 2", "Scenario 3", "Loaded project"))
+            values=("Scenario 1", "Scenario 2", "Loaded project"))
         self.scenario_combo.set("Scenario 1")
         self.scenario_combo.grid(row=0, column=2, padx=(0, 10), sticky="e")
         self.scenario_combo.bind("<<ComboboxSelected>>", self._scenario_selected)
@@ -801,15 +800,6 @@ class App(tk.Tk):
                        side="left", padx=8)
         ttk.Button(actions, text="Compare algorithms",
                    command=lambda: self.start_search("compare")).pack(side="left")
-
-        replan_box = ttk.Frame(actions)
-        replan_box.pack(side="right")
-        ttk.Button(replan_box, text="Re-plan",
-                   command=lambda: self.start_search("replan")).pack(side="right")
-        ttk.Label(replan_box, text="from day").pack(side="right", padx=(0, 8))
-        self.replan_day = ttk.Entry(replan_box, width=7)
-        self.replan_day.insert(0, "5")
-        self.replan_day.pack(side="right", padx=(0, 8))
 
         self.result_status = ttk.Label(page, textvariable=self.status,
                                        style="Muted.TLabel")
@@ -1106,7 +1096,6 @@ class App(tk.Tk):
             validate_project(self.members, self.tasks)
             if all(task.status == "done" for task in self.tasks):
                 raise ValidationError("Every task is done, nothing to plan.")
-            day = float(self.replan_day.get()) if kind == "replan" else 0
         except ValueError as error:
             messagebox.showerror("Cannot plan", str(error))
             return
@@ -1117,8 +1106,6 @@ class App(tk.Tk):
             try:
                 if kind == "compare":
                     result = compare(members, tasks)
-                elif kind == "replan":
-                    result = replan(members, tasks, day)
                 else:
                     result = allocate(members, tasks, kind)
                 self.answer = ("ok", result)
@@ -1129,11 +1116,11 @@ class App(tk.Tk):
         self.status.set("Searching...")
         self.show_page("Optimization Results")
         threading.Thread(target=work, daemon=True).start()
-        self.after(100, lambda: self.wait_for_answer(kind, members, tasks, day))
+        self.after(100, lambda: self.wait_for_answer(kind, members, tasks))
 
-    def wait_for_answer(self, kind, members, tasks, day):
+    def wait_for_answer(self, kind, members, tasks):
         if self.answer is None:
-            self.after(100, lambda: self.wait_for_answer(kind, members, tasks, day))
+            self.after(100, lambda: self.wait_for_answer(kind, members, tasks))
             return
         self.busy = False
         state, result = self.answer
@@ -1143,19 +1130,16 @@ class App(tk.Tk):
         elif kind == "compare":
             self.show_comparison(result, members, tasks)
         else:
-            self.show_plan(result, kind, members, tasks, day)
+            self.show_plan(result, kind, members, tasks)
 
     # ------------------------------------------------------------------ results
-    def show_table(self, rows, frozen_names=()):
+    def show_table(self, rows):
         self.plan_table.delete(*self.plan_table.get_children())
         for row in rows:
             bad = row["days_late"] > 0 or row["mismatch"]
             self.plan_table.insert("", "end", tags=("bad",) if bad else (), values=(
                 row["task"], row["member"], format_day(row["finish_day"]),
                 format_day(row["deadline_day"]), _status_text(row)))
-        for name in frozen_names:
-            self.plan_table.insert("", "end", tags=("done",),
-                                   values=(name, "-", "done", "-", "Completed"))
         self.plan_empty.pack_forget()
         self.plan_table_frame.pack(fill="both", expand=True)
 
@@ -1206,40 +1190,24 @@ class App(tk.Tk):
         self.summary.insert("1.0", text)
         self.summary.configure(state="disabled")
 
-    def show_plan(self, result, kind, members, tasks, day):
+    def show_plan(self, result, kind, members, tasks):
         breakdown = result["breakdown"]
         search = result["result"]
-        name = {"astar": "A*", "greedy": "Greedy", "replan": "Re-plan"}[kind]
-        title = "Re-plan" if kind == "replan" else f"{name} plan"
+        name = {"astar": "A*", "greedy": "Greedy"}[kind]
+        title = f"{name} plan"
         lines = [f"{title} - total cost {breakdown['g']:g}",
                  f"Tasks given to someone without the skill: "
                  f"{breakdown['mismatch_total']:g}",
                  f"Days late: {breakdown['lateness_total']:g}",
                  f"Overload penalty: {breakdown['overload_total']:g}",
                  f"Looked at {search.expanded} states in {search.elapsed:.2f} s"]
-        if kind == "replan":
-            lines.insert(1, f"Re-planned from day {day:g}")
         if search.note:
             lines.append("\nNote: " + search.note)
 
-        new_plan = dict(result["plan"])
-        if kind == "replan":
-            if self.previous_plan is None:
-                lines.append("\nThere was no earlier plan to compare with.")
-            else:
-                moved = [f"  {task}: {self.previous_plan[task]} -> {member}"
-                         for task, member in new_plan.items()
-                         if task in self.previous_plan
-                         and self.previous_plan[task] != member]
-                lines.append("\nTasks that moved to someone else:" if moved
-                             else "\nNo task had to move.")
-                lines += moved
-            self.previous_plan = {**(self.previous_plan or {}), **new_plan}
-        else:
-            self.previous_plan = new_plan
+        self.previous_plan = dict(result["plan"])
 
         self.displayed_plan = list(result["plan"])
-        self.show_table(breakdown["rows"], result.get("frozen", ()))
+        self.show_table(breakdown["rows"])
         self.show_workload(members, result["plan"], tasks)
         self.write_summary("\n".join(lines))
         self.status.set(f"{name} finished.")
@@ -1272,21 +1240,18 @@ class App(tk.Tk):
 
     # ---------------------------------------------------- scenarios and files
     @staticmethod
-    def _make_project_state(members, tasks, previous_plan, replan_day, title):
+    def _make_project_state(members, tasks, previous_plan, title):
         return {
             "members": copy.deepcopy(members),
             "tasks": copy.deepcopy(tasks),
             "previous_plan": copy.deepcopy(previous_plan),
-            "replan_day": replan_day,
             "title": title,
         }
 
     def _store_current_project_state(self):
-        if not hasattr(self, "replan_day"):
-            return
         self.project_states[self.current_project_key] = self._make_project_state(
             self.members, self.tasks, self.previous_plan,
-            self.replan_day.get(), self.project_name.get())
+            self.project_name.get())
 
     def _scenario_selected(self, _event=None):
         selected = self.scenario_combo.get()
@@ -1306,21 +1271,11 @@ class App(tk.Tk):
             if target == "Scenario 2":
                 members, tasks = scenario_2()
                 previous_plan = None
-            elif target == "Scenario 3":
-                first_members, first_tasks = scenario_1()
-                previous_plan = dict(
-                    allocate(first_members, first_tasks, "astar")["plan"])
-                members, tasks, day, who, lost = scenario_3()
-                for member in members:
-                    if member.name == who:
-                        member.weekly_hours -= lost
-                self.replan_day.delete(0, "end")
-                self.replan_day.insert(0, f"{day:g}")
             else:
                 members, tasks = scenario_1()
                 previous_plan = None
             state = self._make_project_state(
-                members, tasks, previous_plan, self.replan_day.get(), target)
+                members, tasks, previous_plan, target)
             self.project_states[target] = state
 
         self.current_project_key = target
@@ -1328,8 +1283,6 @@ class App(tk.Tk):
         self.tasks = copy.deepcopy(state["tasks"])
         self.previous_plan = copy.deepcopy(state["previous_plan"])
         self.project_name.set(state["title"])
-        self.replan_day.delete(0, "end")
-        self.replan_day.insert(0, state["replan_day"])
         self.scenario_combo.set(target)
         self.invalidate_displayed_plan()
         self.refresh_members()
@@ -1352,7 +1305,7 @@ class App(tk.Tk):
         self.members, self.tasks, self.previous_plan = members, tasks, None
         self.project_name.set(os.path.splitext(os.path.basename(path))[0])
         self.project_states["Loaded project"] = self._make_project_state(
-            members, tasks, None, self.replan_day.get(), self.project_name.get())
+            members, tasks, None, self.project_name.get())
         self.scenario_combo.set("Loaded project")
         self.invalidate_displayed_plan()
         self.refresh_members()
@@ -1378,3 +1331,4 @@ class App(tk.Tk):
 
 def run_app():
     App().mainloop()
+

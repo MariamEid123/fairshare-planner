@@ -11,7 +11,7 @@
 - Mahmoud Wagih (25100308)
 
 ## 1. Project Overview & AI Formulation
-FairShare Planner divides group project tasks fairly among team members based on skills, weekly available hours, task deadlines, dependencies, and current progress, and re-plans remaining work when availability changes.
+FairShare Planner divides group project tasks fairly among team members based on skills, weekly available hours, task deadlines, dependencies, and current progress.
 
 - **Start State:** Empty assignment `()` with no open tasks assigned yet.
 - **Possible Actions:** Pick any ready task (all prerequisite dependencies already assigned or marked `done`) and assign it to a team member.
@@ -30,13 +30,13 @@ FairShare Planner divides group project tasks fairly among team members based on
 - `main.py` — Entry point (GUI by default; `--cli` for console demo)
 - `gui.py` — Tkinter desktop GUI (bonus feature, 5 workspace pages)
 - `models.py` — `Member` and `Task` data models, progress tracking, and date formatting
-- `data_manager.py` — JSON save/load and 3 built-in sample scenarios
+- `data_manager.py` — JSON save/load and 2 built-in sample scenarios
 - `cost_function.py` — Schedule simulation, `g`-cost breakdown, `h_cost`, and `h_strong`
 - `astar.py` — Exact A\*, weighted A\*, and greedy-dive fallback search
 - `greedy.py` — Greedy Best-First Search baseline
-- `scheduler.py` — Allocation, A\* vs. Greedy comparison, fairness metrics, and `replan()`
+- `scheduler.py` — Allocation, A\* vs. Greedy comparison, and fairness metrics
 - `validator.py` — Input validation and DFS dependency cycle detection
-- `sample_data/` — Sample JSON files (`scenario1_team_of_3.json`, `scenario2_dependency_chain.json`, `scenario3_replan_day5.json`, `difficult1_overloaded_team.json`, `difficult2_large_team_5x12.json`, `invalid_cycle_test.json`)
+- `sample_data/` — Sample JSON files (`scenario1_team_of_3.json`, `scenario2_dependency_chain.json`, `difficult1_overloaded_team.json`, `difficult2_large_team_5x12.json`, `invalid_cycle_test.json`)
 
 ### Requirements
 - Python 3.8+ (uses basic Python standard library modules and built-in Tkinter only; no external libraries or `pip` installs required).
@@ -47,7 +47,7 @@ FairShare Planner divides group project tasks fairly among team members based on
 
     python main.py
 
-3. Or run the console demo of Scenarios 1–3:
+3. Or run the console demo of Scenarios 1–2:
 
     python main.py --cli
 
@@ -76,13 +76,6 @@ FairShare Planner divides group project tasks fairly among team members based on
   - Write the Report -> Mariam (finishes day 12.25, due day 14)
 - **A\* Metrics:** `g = 0.0` | 4 states expanded | ~0.001 s
 - **Greedy Comparison:** Greedy cost = `172.0` (4 states expanded) | Optimality gap = `172.0`
-
-### Normal Case 3 — Scenario 3: Mid-Project Re-Planning (Day 5 Slip)
-- **Setup:** `Research Related Work` and `Implement the Algorithm` marked `done`; Sama loses 6 weekly hours (14h -> 8h); remaining tasks re-planned from day 5.
-- **A\* Re-Plan Result:**
-  - Frozen (unchanged): `Research Related Work`, `Implement the Algorithm`
-  - Remaining 4 open tasks reassigned (`Prepare the Demo Slides` moved from Sama to Shahd); all remaining deadlines met.
-  - Re-plan cost `g = 0.0` | 5 states expanded | ~0.001 s
 
 ### Difficult Case 1 — Overloaded Team & Tight Deadlines (3 members, 6 tasks, 42h vs. 30h capacity)
 - **Setup:** 3 members (Ali, Adam, Ahmed) with 10h/week each (30h total capacity) assigned 6 interdependent tasks totaling 42h with tight deadlines (`sample_data/difficult1_overloaded_team.json`).

@@ -1,7 +1,6 @@
-"""Scheduling orchestration: allocation, comparison, fairness, re-planning."""
+"""Scheduling orchestration: allocation, comparison, fairness."""
 import statistics
 from typing import Dict, List, Tuple
-
 from astar import astar
 from cost_function import cost_breakdown
 from greedy import greedy
@@ -51,37 +50,3 @@ def fairness(members: List[Member], plan: List[Tuple[str, str]], tasks: List[Tas
             "mean": round(mean, 2),
             "stdev": round(stdev, 2),
             "utilization_pct": {k: round(v, 1) for k, v in utilization.items()}}
-
-
-
-def replan(members: List[Member], tasks: List[Task], current_day: float) -> dict:
-    done = [t for t in tasks if t.status == "done"]
-    done_names = {t.name for t in done}
-
-    open_tasks = [
-        Task(name=t.name,
-             estimated_hours=t.estimated_hours,
-             deadline_day=t.deadline_day - current_day, # removed max
-             required_skill=t.required_skill,
-             required_skills=list(t.required_skills),
-             dependencies=[d for d in t.dependencies if d not in done_names],
-             status=t.status,
-             hours_done=t.hours_done)      # Rafiq: this was being dropped
-        for t in tasks if t.status != "done"
-    ]
-    team = [Member(name=m.name, skills=list(m.skills), weekly_hours=m.weekly_hours)
-            for m in members]
-
-    result = astar(team, open_tasks)
-    breakdown = cost_breakdown(
-        result.plan,
-        {t.name: t for t in open_tasks},
-        {m.name: m for m in team},
-    )
-    for row in breakdown["rows"]:
-        row["finish_day"] = round(row["finish_day"] + current_day, 2)
-        row["deadline_day"] = round(row["deadline_day"] + current_day, 2)
-    return {"frozen": [t.name for t in done],
-            "plan": list(result.plan),
-            "breakdown": breakdown,
-            "result": result}

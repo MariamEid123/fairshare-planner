@@ -6,13 +6,8 @@ DAYS_PER_WEEK = 7.0
 
 TASK_STATUSES = ("pending", "in_progress", "done")
 
-SKILL_CATEGORIES = ("coding", "research", "writing", "design",
-                    "presentation", "testing")
-
-# Project day 0 maps to this calendar date, so deadlines can be shown as
-# day/month (e.g. day 6 -> "7/12").
+SKILL_CATEGORIES = ("coding", "research", "writing", "design","presentation", "testing")
 PROJECT_START = date(2026, 12, 1)
-
 
 def format_day(day: float) -> str:
     """Calendar date of a project day as 'day/month', e.g. 6 -> '7/12'."""
@@ -82,13 +77,10 @@ class Task:
     name: str
     estimated_hours: float
     deadline_day: float
-    # Kept for callers and project files that only support a single skill.
     required_skill: str = "general"
     dependencies: List[str] = field(default_factory=list)
     status: str = "pending"
-    # Rafiq: how many hours of this task are already done. Before, an
-    # in_progress task was planned as if nothing was done yet. The default is 0,
-    # so old JSON files still load.
+
     hours_done: float = 0.0
     required_skills: List[str] = field(default_factory=list)
 
@@ -117,8 +109,6 @@ class Task:
 
     @staticmethod
     def from_dict(d: dict) -> "Task":
-        # Accept the old levelled format too: a task that stored
-        # "required_skill_category" (+ a level) keeps just the skill name.
         skills = d.get("required_skills")
         if skills is None:
             skill = d.get("required_skill") or d.get(

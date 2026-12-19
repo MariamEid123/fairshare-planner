@@ -82,24 +82,12 @@ def scenario_2() -> Tuple[List[Member], List[Task]]:
     ]
     return members, tasks
 
-def scenario_3() -> Tuple[List[Member], List[Task], float, str, float]:
-    """Scenario 3: re-planning at day 5; Sama loses 6 weekly hours."""
-    members, tasks = scenario_1()
-    by_name = {t.name: t for t in tasks}
-    by_name["Research Related Work"].status = "done"
-    by_name["Implement the Algorithm"].status = "done"
-    return members, tasks, 5.0, "Sama", 6.0
-
 
 def write_sample_files(directory: str = SCENARIO_DIR):
-    """Write the three scenarios as loadable JSON files."""
+    """Write both sample scenarios as loadable JSON files."""
     os.makedirs(directory, exist_ok=True)
     m1, t1 = scenario_1()
     save_project(os.path.join(directory, "scenario1_team_of_3.json"), m1, t1)
     m2, t2 = scenario_2()
     save_project(os.path.join(directory, "scenario2_dependency_chain.json"), m2, t2)
-    m3, t3, day, who, lost = scenario_3()
-    for m in m3:
-        if m.name == who:
-            m.weekly_hours -= lost
-    save_project(os.path.join(directory, "scenario3_replan_day5.json"), m3, t3)
+

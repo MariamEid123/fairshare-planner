@@ -1,8 +1,8 @@
 import sys
 def run_cli() -> None:
-    from data_manager import scenario_1, scenario_2, scenario_3
+    from data_manager import scenario_1, scenario_2
     from models import format_day_full
-    from scheduler import allocate, compare, fairness, replan
+    from scheduler import allocate, compare, fairness
 
     def show_plan(title, alloc):
         print(f"\n== {title} ==")
@@ -32,20 +32,6 @@ def run_cli() -> None:
     alloc = allocate(members, tasks, "astar")
     show_plan("A* plan", alloc)
 
-    members, tasks, day, who, lost = scenario_3()
-    print(f"\nSCENARIO 3: re-planning at day {day:.0f}; "
-          f"{who} loses {lost:.0f} weekly hours")
-    for m in members:
-        if m.name == who:
-            m.weekly_hours -= lost
-    out = replan(members, tasks, day)
-    print(f"  frozen (done): {', '.join(out['frozen'])}")
-    for row in out["breakdown"]["rows"]:
-        print(f"  {row['task']:<24} -> {row['member']:<8} "
-              f"finishes {format_day_full(row['finish_day'])} "
-              f"(due {format_day_full(row['deadline_day'])})")
-    print(f"  re-plan cost g = {out['breakdown']['g']}")
-
 
 def main() -> None:
     if "--cli" in sys.argv:
@@ -57,3 +43,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
